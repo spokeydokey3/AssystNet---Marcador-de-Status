@@ -1,4 +1,4 @@
-# Reprodução dos pacotes — Firefox 3.8.4 e Chrome 3.8.5
+# Reprodução dos pacotes 3.9.0 para Firefox e Chrome
 
 As fontes legíveis são mantidas diretamente. O pacote Firefox contém dez arquivos na raiz:
 manifest.json, data.js, background.js, queue.js, content.js, popup.html, popup.css, popup.js, detail.js e autoRefresh.js.
@@ -16,7 +16,7 @@ concatenação, minificação, bibliotecas externas ou acesso à rede durante a 
 
 ## Passos completos para reproduzir o Firefox
 
-1. Extraia `AssystNet-3.8.5-fontes.zip`, que contém as duas edições.
+1. Extraia `AssystNet-3.9.0-fontes.zip`, que contém as duas edições.
 2. Abra um terminal na pasta que contém `manifest.json` e `build.py`.
 3. Execute:
 
@@ -32,11 +32,11 @@ py -3.12 --version
 py -3.12 build.py --browser firefox
 ```
 
-4. O resultado é `releases/AssystNet-3.8.4-submissao.zip`.
+4. O resultado é `releases/AssystNet-3.9.0-submissao.zip`.
 5. O SHA-256 é impresso pelo script e registrado em `REPRODUCAO.txt`. Para comparar com o ZIP enviado:
 
 ```sh
-python3 build.py --browser firefox --verify /caminho/AssystNet-3.8.4-submissao.zip
+python3 build.py --browser firefox --verify /caminho/AssystNet-3.9.0-submissao.zip
 ```
 
 No Windows, use `py -3.12` no lugar de `python3` e informe o caminho local entre aspas.
@@ -51,23 +51,25 @@ permissões Chrome ao Firefox. Para construir esta atualização Chrome, execute
 python3 build.py --browser chrome
 ```
 
-O resultado é `releases/AssystNet-3.8.5-chrome.zip`. Para reproduzir e comparar os bytes:
+O resultado é `releases/AssystNet-3.9.0-chrome.zip`. Para reproduzir e comparar os bytes:
 
 ```sh
-python3 build.py --browser chrome --verify /caminho/AssystNet-3.8.5-chrome.zip
+python3 build.py --browser chrome --verify /caminho/AssystNet-3.9.0-chrome.zip
 ```
 
-Esta entrega inclui `AssystNet-3.8.5-fontes.zip`, com os fontes compartilhados. Ele pode
+Esta entrega inclui `AssystNet-3.9.0-fontes.zip`, com os fontes compartilhados. Ele pode
 ser reproduzido por `python3 build.py --browser chrome --sources`. O argumento --browser
 escolhe a versão para o nome do ZIP de fontes. chrome/metadata.json define versão/autor do
 Chrome independentemente do manifest.json Firefox. No Chrome, o build adiciona o autor ao
 manifesto, o rodapé no HTML e o link ao chrome/branding.css; não altera JavaScript.
-O pacote Chrome usa os mesmos serializadores e formato JSON v3 do Firefox 3.6.0.
+As duas edições usam o esquema local 4 e aceitam backups antigos. Com até uma tag por chamado,
+ambas exportam JSON v3, legível a partir da versão 3.6.0. Se algum chamado tiver várias tags,
+exportam JSON v4, legível a partir da versão 3.9.0.
 
 ## Validação opcional
 
-Os 72 testes de dados/background usam somente Node.js 24 (testado em 24.19.0), instalável em
-https://nodejs.org/. Execute:
+Os testes de dados e background usam somente Node.js 24 (testado em 24.22.3), disponível em
+https://nodejs.org/. Execute na raiz do projeto.
 
 ```sh
 node --test tests/*.test.cjs
@@ -77,22 +79,22 @@ Os testes DOM e Chromium são adicionais, com APIs WebExtension simuladas. Insta
 em uma pasta externa ao projeto, sem incluir node_modules no pacote:
 
 ```sh
-npm install --prefix /tmp/assyst-tools --no-audit --no-fund jsdom@26.1.0 @sinonjs/fake-timers@13.0.5 playwright@1.64.1 web-ext@10.8.0
-ASSYST_JSDOM_MODULE=/tmp/assyst-tools/node_modules/jsdom ASSYST_FAKE_TIMERS_MODULE=/tmp/assyst-tools/node_modules/@sinonjs/fake-timers node --test tests/dom.cjs tests/refresh-dom.cjs
+npm install --prefix /tmp/assyst-tools --no-audit --no-fund jsdom@26.1.0 @sinonjs/fake-timers@13.0.5 playwright@1.62.1 web-ext@10.8.0
+ASSYST_JSDOM_MODULE=/tmp/assyst-tools/node_modules/jsdom ASSYST_FAKE_TIMERS_MODULE=/tmp/assyst-tools/node_modules/@sinonjs/fake-timers node --test tests/dom.cjs tests/popup.cjs tests/refresh-dom.cjs
 ASSYST_PLAYWRIGHT_MODULE=/tmp/assyst-tools/node_modules/playwright ASSYST_CHROMIUM_PATH=/usr/bin/chromium node tests/chrome-browser.cjs
 ASSYST_PLAYWRIGHT_MODULE=/tmp/assyst-tools/node_modules/playwright ASSYST_CHROMIUM_PATH=/usr/bin/chromium node tests/refresh-browser.cjs
 ```
 
 Os caminhos e a sintaxe das variáveis acima são exemplos Linux/macOS. O Chromium deve estar
-instalado para o último comando; ele não é necessário para construir o pacote. Veja VALIDACAO.md
+instalado para os dois últimos comandos. Ele é dispensável para construir o pacote. Veja VALIDACAO.md
 para os resultados e limites. Para lint, extraia o ZIP Firefox em uma pasta e execute
-`web-ext lint --source-dir /caminho/da/pasta` com web-ext 10.8.0.
+`/tmp/assyst-tools/node_modules/.bin/web-ext lint --source-dir /caminho/da/pasta` com web-ext 10.8.0.
 
 ## Arquivos para distribuição
 
-- `AssystNet-3.8.5-fontes.zip`: fontes compartilhados desta entrega Chrome.
-- `AssystNet-3.8.4-submissao.zip`: pacote Firefox anterior, sem alterações nesta entrega.
-- `AssystNet-3.8.5-chrome.zip`: pacote Chrome para teste e envio como atualização no cadastro existente da Chrome Web Store.
+- `AssystNet-3.9.0-fontes.zip` contém o código-fonte compartilhado pelas duas edições.
+- `AssystNet-3.9.0-submissao.zip` é o pacote Firefox para teste e envio à Mozilla.
+- `AssystNet-3.9.0-chrome.zip` é o pacote Chrome para teste e atualização no cadastro existente da Chrome Web Store.
 
 O ZIP de execução não inclui testes, bibliotecas, ferramentas, dados reais de chamados,
 credenciais ou versões anteriores. O ZIP de fontes inclui o necessário para construir e conferir.

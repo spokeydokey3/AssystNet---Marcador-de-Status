@@ -87,7 +87,7 @@ test('schema 2 migration preserves tags, contact dates and original backup acros
     assyst_ticket_tags: { S1: 'A' }, assyst_contacts: { S1: old() }, assyst_revision: 5,
     assyst_has_upgrade_backup: true, assyst_upgrade_backup: { formatVersion: 1, assyst_ticket_tags: { OLD: 'REDMINE' } } };
   let bg = background(previous); assert.ok((await bg.send('get')).ok);
-  assert.equal(bg.read().assyst_schema_version, 3);
+  assert.equal(bg.read().assyst_schema_version, 4);
   for (let i = 0; i < 3; i++) { bg = background(bg.read()); assert.ok((await bg.send('get')).ok); }
   assert.deepEqual(bg.read().assyst_ticket_tags, previous.assyst_ticket_tags);
   assert.deepEqual(bg.read().assyst_contacts.S1.markedOn, old().attempts);

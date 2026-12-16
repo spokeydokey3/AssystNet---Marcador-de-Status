@@ -1,4 +1,4 @@
-# Fila salva e tags pessoais — 3.8.4
+# Fila salva e tags pessoais — 3.9.0
 
 ## Planilha de qualquer tela
 
@@ -12,7 +12,12 @@ continua exigindo confirmação manual.
 O botão **Baixar planilha da fila (CSV)** usa essa lista salva sem abrir, consultar ou navegar
 para outra aba. Inclui chamados sem tag e aplica as tags/contatos atuais no momento do download.
 Não usa a presença de tags como prova de que um chamado continua aberto. O popup e o nome do CSV
-mostram quando a lista foi conferida. As colunas, BOM, separador e ordenação permanecem iguais.
+mostram quando a lista foi conferida.
+
+O CSV traz uma linha por chamado aberto. A coluna **Tag** reúne todas as tags na ordem em que
+foram aplicadas, separadas por ` · ` (por exemplo, `Urgente · Análise`). Para chamados sem
+marcação, a coluna mostra **Sem tag**. A ordenação usa o texto da coluna **Tag** e depois o
+número do chamado. O arquivo continua em UTF-8 com BOM e campos separados por ponto e vírgula.
 
 Essa lista é a última observação válida, não uma consulta em tempo real. Novos chamados,
 transferências e resoluções no servidor aparecem após nova conferência na Página Inicial ou na
@@ -21,9 +26,9 @@ com ela desligada, use **Conferir e limpar agora**. Sem lista salva, o CSV tenta
 visível completa e sem filtros, sem apagar marcações. Uma leitura incompleta interrompe o CSV.
 
 Fechar o navegador mantém a lista no mesmo perfil. Importar JSON (mesclar ou substituir) ou
-desfazer uma limpeza invalida a lista para exigir nova conferência. O backup normal continua
-JSON v3 de tags/contatos e não carrega a lista de fila de outro computador. Ao atualizar da
-3.7.0, aguarde a primeira conferência para habilitar o download independente da tela.
+desfazer uma limpeza invalida a lista para exigir nova conferência. O backup JSON de tags e
+contatos deixa de fora a lista da fila. O formato v3 exige a versão 3.6.0 ou posterior no destino.
+Se algum chamado tiver várias tags, o arquivo será v4 e exigirá a versão 3.9.0 ou posterior.
 
 ## Página Inicial
 
@@ -38,8 +43,10 @@ O observer existente é reutilizado; nenhuma permissão ou requisição privada 
 ## Tags e compatibilidade
 
 Perfis novos começam com lista vazia. Cada operador cria suas próprias tags. Atualizar a
-extensão preserva todas as definições e marcações existentes; apagar uma definição usada
-apagaria suas marcações. Na importação de formatos antigos sem lista de definições, as tags
+extensão preserva todas as definições e marcações existentes. Na fila e na página individual,
+marcar ou desmarcar uma tag salva a mudança imediatamente. Excluir uma tag no painel exige
+confirmação e a remove de todos os chamados, preservando as demais e os contatos.
+Na importação de formatos antigos sem lista de definições, as tags
 legadas são recuperadas somente se referenciadas pelos chamados. Tags personalizadas explícitas
 continuam preservadas. Nenhuma definição predefinida é adicionada a um perfil vazio.
 
@@ -51,7 +58,7 @@ perfil; Firefox/Chrome e computadores diferentes usam JSON para transferir as ma
 
 Nos dois endereços, teste tags/contatos na fila e no chamado, atualização nativa nas duas telas,
 conferência automática no painel próprio, fila virtual maior que a área visível, filtros e
-loading. Após conferir, abra um chamado e baixe CSV: compare referências abertas, “Sem tag”,
-data da lista e exclusão de resolvidos/transferidos. Confira também importação JSON, reinício,
-perfil novo sem tags e atualização de perfil antigo. Os testes sintéticos não comprovam o
+loading. Após conferir, abra um chamado e baixe o CSV. Compare referências abertas, “Sem tag”,
+chamados com várias tags, data da lista e exclusão de resolvidos e transferidos. Confira também
+importação JSON, reinício, perfil novo sem tags e atualização de perfil antigo. Os testes sintéticos não comprovam o
 comportamento Ajax/Dojo da implantação institucional nem diferenças de DOM entre os hosts.

@@ -69,6 +69,17 @@ globalThis.AssystData = (() => {
     return { id, label: value.label.trim(), bg, color: textColor(bg) };
   }
 
+  // Preserve the v3 representation for tickets with just one tag.
+  function tagIds(value) {
+    return value === undefined ? [] : Array.isArray(value) ? value : [value];
+  }
+
+  function setTagIds(tickets, ticket, values) {
+    const ids = [...new Set(values)];
+    if (!ids.length) delete tickets[ticket];
+    else tickets[ticket] = ids.length === 1 ? ids[0] : ids;
+  }
+
   function normalize(data) {
     if (!record(data)) throw new Error('O backup deve conter um objeto JSON.');
     let tags;
@@ -97,15 +108,17 @@ globalThis.AssystData = (() => {
       const key = identifier(ticket, 'Número do chamado');
       if (key !== ticket) throw new Error('Número de chamado com espaços nas extremidades.');
       if (status === 'NONE' || status === null || status === '') continue;
-      const id = identifier(status, 'Status do chamado');
-      // Preserve assignments from older backups, including tags whose definition was lost.
-      if (!ids.has(id)) {
-        const old = !own(data, 'assyst_tags') && LEGACY_TAGS.find(item => item.id === id);
-        const recovered = tag(old || { id, label: id.slice(0, 80), bg: '#64748B' });
-        tags.push(recovered);
-        ids.add(id);
+      const selected = tagIds(status).map(value => identifier(value, 'Tag do chamado'));
+      for (const id of selected) {
+        // Preserve assignments from older backups, including tags whose definition was lost.
+        if (!ids.has(id)) {
+          const old = !own(data, 'assyst_tags') && LEGACY_TAGS.find(item => item.id === id);
+          const recovered = tag(old || { id, label: id.slice(0, 80), bg: '#64748B' });
+          tags.push(recovered);
+          ids.add(id);
+        }
       }
-      tickets[key] = id;
+      setTagIds(tickets, key, selected);
     }
     const contacts = Object.create(null);
     const contactSource = own(data, 'assyst_contacts') ? data.assyst_contacts : {};
@@ -123,7 +136,7 @@ globalThis.AssystData = (() => {
     if (!record(data) || !['assyst_tags', 'assyst_custom_tags', 'assyst_ticket_tags', 'assyst_contacts'].some(key => own(data, key))) {
       throw new Error('Este arquivo não é um backup de tags do AssystNet.');
     }
-    if (own(data, 'formatVersion') && ![1, 2, 3].includes(data.formatVersion)) throw new Error('Versão de backup não suportada.');
+    if (own(data, 'formatVersion') && ![1, 2, 3, 4].includes(data.formatVersion)) throw new Error('Versão de backup não suportada.');
     return normalize(data);
   }
 
@@ -136,7 +149,8 @@ globalThis.AssystData = (() => {
   }
 
   function backup(state) {
-    return JSON.stringify({ formatVersion: 3, exportedAt: new Date().toISOString(),
+    const formatVersion = Object.values(state.assyst_ticket_tags).some(Array.isArray) ? 4 : 3;
+    return JSON.stringify({ formatVersion, exportedAt: new Date().toISOString(),
       assyst_tags: state.assyst_tags, assyst_ticket_tags: state.assyst_ticket_tags,
       assyst_contacts: state.assyst_contacts }, null, 2);
   }
@@ -231,7 +245,8 @@ globalThis.AssystData = (() => {
     const entries = [...new Set(tickets.map(ticket => identifier(ticket, 'Número do chamado')))]
       .map(ticket => {
         const info = contactInfo(state.assyst_contacts?.[ticket]);
-        return [ticket, labels.get(state.assyst_ticket_tags[ticket]) || 'Sem tag', `${info.count}/4`,
+        const names = tagIds(state.assyst_ticket_tags[ticket]).map(id => labels.get(id)).join(' · ');
+        return [ticket, names || 'Sem tag', `${info.count}/4`,
           ...info.markedOn.map(date => date ? displayDate(date) : ''),
           info.respondedOn ? displayDate(info.respondedOn) : '', info.status];
       });
@@ -241,6 +256,6 @@ globalThis.AssystData = (() => {
     return '\uFEFF' + rows.map(row => row.map(quote).join(';')).join('\r\n') + '\r\n';
   }
 
-  return { KEYS, normalize, parseBackup, merge, backup, csv, tag, hex, textColor, identifier,
+  return { KEYS, normalize, parseBackup, merge, backup, csv, tag, tagIds, setTagIds, hex, textColor, identifier,
     today, day, addDays, displayDate, contact, contactInfo, changeContact, refreshSettings, queueSnapshot };
 })();

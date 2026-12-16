@@ -1,6 +1,47 @@
-# Validação — Firefox 3.8.4 e Chrome 3.8.5
+# Validação do AssystNet 3.9.0 para Firefox e Chrome
 
-## Verificação pontual da assinatura Chrome 3.8.5
+A base foi o commit `7622e08` da branch `codex/chrome-credit-3.8.5`, com Chrome 3.8.5 e Firefox 3.8.4.
+
+## Edição e exclusão
+
+Com oito tags e painel de 380 × 600 px no Chromium, a versão 3.8.5 abria o editor com
+**Salvar alterações** abaixo da área visível. Na 3.9.0, **Editar** exibe o formulário inteiro
+e seleciona o nome. Os testes verificaram mudança de nome e cor, cancelamento e exclusão
+confirmada no painel, sem depender de `window.confirm`.
+
+No Firefox ESR 153.8.0, a instalação temporária do ZIP original permitiu testar o painel
+nativo da extensão. Os botões de salvar, confirmar e cancelar ficaram visíveis. As alterações
+persistiram ao fechar e reabrir o painel.
+
+## Várias tags
+
+No Firefox, uma cópia de teste de cada versão usou apenas a página local de teste nos campos
+`host_permissions` e `matches`. A atualização da 3.8.4 para a 3.9.0 no mesmo perfil preservou
+as marcações. Na fila e no detalhe, foi possível marcar duas tags, criar uma terceira e
+remover uma de cada vez. A última tag e a caixa de contato persistiram após recarregar a página.
+
+O Chromium 156 gerenciado bloqueia o carregamento de extensões locais. Os testes da edição
+Chrome usaram Playwright 1.62.1 com páginas locais, os arquivos do pacote e APIs de extensão
+simuladas. Cobriram o painel, seleção e desmarcação de várias tags, criação pelo seletor,
+busca por uma tag secundária e preservação das demais tags e dos contatos.
+
+## Verificações reproduzíveis
+
+- Os 116 testes Node e DOM descritos em [CONSTRUIR.md](CONSTRUIR.md) verificam as duas edições,
+  incluindo migração para o esquema 4, ida e volta do JSON v4, compatibilidade com JSON v3,
+  uma linha por chamado no CSV, gravações rápidas, falhas de armazenamento e recuperação da fila.
+- `tests/chrome-browser.cjs` verifica também se o botão Salvar está visível antes de rolar.
+  A variável `ASSYST_CHROME_PACKAGE_DIR` permite testar o painel do ZIP Chrome extraído.
+  Para a portabilidade, use também `ASSYST_FIREFOX_PACKAGE_DIR` com o ZIP Firefox extraído.
+- O pacote Firefox passou pelo `web-ext lint` 10.8.0 sem erros, avisos ou notificações.
+  Os hashes dos pacotes estão em [REPRODUCAO.txt](REPRODUCAO.txt).
+
+Os testes usaram dados fictícios. O comportamento das telas institucionais ainda requer
+validação em uma sessão do AssystNet.
+
+## Histórico de validação das versões 3.8.4 e 3.8.5
+
+### Verificação pontual da assinatura Chrome 3.8.5
 
 A alteração é visual e de metadados. A comparação dos ZIPs Chrome confirma que apenas
 manifest.json e popup.html mudaram e chrome/branding.css foi acrescentado. Os JavaScripts,
@@ -12,7 +53,7 @@ no Chromium deste ambiente excedeu o tempo limite; não se afirma inspeção vis
 instalação desta edição. As suítes funcionais abaixo pertencem à base 3.8.4
 e não foram repetidas por esta alteração de baixo impacto.
 
-## Validação funcional anterior — base 3.8.4
+### Validação funcional anterior — base 3.8.4
 
 - `node --test tests/*.test.cjs`: 72 testes aprovados, com persistência/validação das preferências,
   migração dos dados, callbacks Chrome, transferência JSON/CSV, perfis novos sem presets, fila
@@ -33,7 +74,7 @@ e não foram repetidas por esta alteração de baixo impacto.
 - Os quatro testes de portabilidade foram executados também com os arquivos dos ZIPs 3.6.0 e
   3.8.4, em ambas as combinações Firefox/Chrome. O JSON permanece v3 e o CSV mantém os bytes/BOM.
 
-## Popup e botão nativo em 3.8.4
+### Popup e botão nativo em 3.8.4
 
 O popup foi renderizado a 380px no Chromium e inspecionado visualmente. A lista de tags,
 criação/gerenciamento, backup, relatório, limpeza e atualização estão nessa ordem. Os handlers
@@ -44,7 +85,7 @@ fornecido e mantém dois ciclos por tela/host simulado. Os contadores verificam 
 conclusões observadas. A versão/DOM implantados no tribunal não foram acessados; a falha real
 não foi reproduzida numa sessão autenticada e este ajuste ainda depende de teste do operador.
 
-## Fila salva e Página Inicial
+### Fila salva e Página Inicial
 
 A grade virtual do painel próprio é percorrida duas vezes, ignorando grade, contador e filtro de
 outros painéis. Os testes cobrem os dois hosts permitidos, conferência automática sem abrir a
@@ -55,7 +96,7 @@ Fila vazia pode gerar relatório vazio sem apagar as marcações. Mudanças de s
 leituras rejeitam a nova conferência. São preservadas a última lista válida e a cópia de recuperação
 quando a gravação falha. Há apenas um observer. Os hosts são simulados, não acessados na rede.
 
-## Pausas de seleção removidas em 3.8.4
+### Pausas de seleção removidas em 3.8.4
 
 O cenário de regressão mantém texto selecionado, row aria-selected=true/dgrid-selected e
 seletores checkbox/radio marcados e focados. Dois ciclos completam nas duas telas e nos dois
@@ -64,7 +105,7 @@ real de texto, linha e checkbox focado durante os dois ciclos. Campos em ediçã
 diálogos, gravações e leitura da fila continuam bloqueando em seus testes existentes.
 Não houve alteração das regras destrutivas da limpeza, do armazenamento ou do JSON.
 
-## Correção de atualização nativa mantida
+### Correção de atualização nativa mantida
 
 Quatro cenários novos reproduziram falhas da 3.8.0 antes da alteração: Standby somente por style,
 menu offscreen, ausência de proteção de clique manual com a opção desligada e animações
@@ -75,7 +116,7 @@ As mensagens de estado explicam pausas e ausência do receptor na aba; não alte
 O formato de Standby foi consultado no fonte público DojoX 1.17.3, sem assumir que essa é a
 versão instalada no tribunal. A causa exata na sessão do usuário requer seu novo teste.
 
-## Atualização nativa mantida
+### Atualização nativa mantida
 
 Padrão desativado, intervalo de um minuto, opções válidas 30/60/120/300, segundo plano opt-in,
 persistência após reinício, interrupção de cliques ao desligar, troca de intervalo sem duplicar
@@ -84,7 +125,7 @@ botões ausentes/desabilitados e painéis ambíguos, edição, menus e diálogos
 gravações e leituras da fila, cliques manuais, conclusão lenta/ausente, botão recriado, BFCache e
 liberação tardia da espera. A proteção de limpeza/CSV é mantida durante uma atualização.
 
-## Limites e validação institucional
+### Limites e validação institucional
 
 Não foi acessada uma sessão real do AssystNet. Os testes simulam o comportamento de clique,
 carregamento e conclusão da grade; não confirmam como o Ajax/Dojo real responde ao clique,

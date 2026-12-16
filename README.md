@@ -1,23 +1,38 @@
-# AssystNet · Marcador de Status — Firefox 3.8.4 e Chrome 3.8.5
+# AssystNet · Marcador de Status 3.9.0 para Firefox e Chrome
 
 Extensão Manifest V3, JavaScript/HTML/CSS puros, sem frameworks, bundlers ou dependências
 de execução. Os dados ficam exclusivamente em `browser.storage.local`, no perfil do navegador.
-As edições Firefox 3.8.4 e Chrome 3.8.5 usam o mesmo código de dados, interface e fila. Os manifestos
-e downloads têm adaptação por navegador. Veja CHROME.md para atualizar a instalação Chrome.
+Firefox e Chrome usam o mesmo código de dados, interface e fila. Os manifestos e downloads têm
+adaptação por navegador. Veja [CHROME.md](CHROME.md) para atualizar a instalação Chrome.
 
-## Autoria no Chrome — 3.8.5
+## Várias tags por chamado
+
+1. Na fila ou no caminho de navegação (breadcrumb) da página do chamado, clique em **+ Tag**
+   ou nas tags já aplicadas. Se ainda não houver tags cadastradas, crie a primeira.
+2. Marque ou desmarque quantas tags quiser. Cada mudança é salva imediatamente.
+   Use **+ Criar tag** para criar e aplicar outra sem perder as anteriores.
+3. Clique em **Concluir** para fechar a lista. O botão mostra até duas tags na fila e até três
+   no chamado. O indicador **+N** informa quantas outras estão aplicadas.
+
+No painel da extensão, **Editar** abre o formulário no próprio painel com o nome selecionado.
+Altere o nome ou a cor e clique em **Salvar alterações**. Em **Suas tags**, **Excluir** pede
+confirmação no próprio painel e remove a tag de todos os chamados. Para retirá-la de um único
+chamado, abra **Chamados marcados**, busque pelo número ou por qualquer tag e use **Remover tag**
+ao lado dela. Em ambos os casos, as demais tags e os contatos ficam preservados.
+
+O número ao lado de cada tag indica quantos chamados a usam. O total **com tag** conta cada
+chamado uma única vez, mesmo se ele tiver várias tags.
+
+## Autoria no Chrome
 
 O popup e sua janela de transferência incluem o rodapé discreto “Desenvolvido por Spokey Dokey”.
-O manifesto Chrome também declara esse autor. A assinatura é incluída somente ao construir
-Chrome; Firefox continua em 3.8.4 com o mesmo pacote. O JavaScript e o formato JSON não mudaram.
-A versão e o autor específicos do Chrome ficam em chrome/metadata.json; o estilo do rodapé
-fica em chrome/branding.css. O build inclui o texto de autoria no HTML dessa edição.
+O manifesto Chrome também declara esse autor. A construção inclui a autoria somente na edição
+Chrome. A versão e o autor ficam em `chrome/metadata.json` e o estilo do rodapé em `chrome/branding.css`.
 
-## Organização do popup — 3.8.4
+## Organização do popup
 
-As funcionalidades aparecem na ordem do uso principal: tags (lista, criação e chamados
-marcados), backup/troca de computador, relatório, limpeza automática e atualização do AssystNet.
-Os IDs, handlers e formatos de dados foram mantidos. A atualização continua opcional e por último.
+O painel começa pelas tags (lista, criação e chamados marcados), seguidas de backup e troca de
+computador, relatório, limpeza automática e atualização opcional do AssystNet.
 
 Com o markup Dijit fornecido, o clique automático usa o único input nativo valueNode associado
 ao botão. O span visível é a alternativa quando esse input não está identificado com segurança;
@@ -34,12 +49,13 @@ as definições legadas necessárias às suas marcações, além das tags explic
 ## Planilha sem voltar à lista
 
 Após uma conferência completa da fila, baixe o CSV de qualquer tela pelo popup da extensão.
-A lista dos chamados abertos fica salva localmente com a data da conferência. Inclui chamados
-sem tag e usa as tags/caixas atuais. Não exporta todos os registros históricos do armazenamento.
+A lista dos chamados abertos fica salva localmente com a data da conferência. O CSV traz uma
+linha por chamado e usa as tags e caixas atuais. A coluna **Tag** contém todos os nomes
+separados por ` · ` (por exemplo, `Urgente · Aguardando`) ou **Sem tag**.
 A Página Inicial também permite a conferência automática do painel “Chamados Atribuídos a mim”.
 O popup e o nome do CSV indicam a data da fila; mudanças posteriores no servidor requerem nova
 conferência. Sem fila salva, a exportação tenta ler a fila visível em uma das duas telas.
-Importar JSON ou desfazer uma limpeza invalida essa lista; tags e contatos são preservados.
+Importar JSON ou desfazer uma limpeza invalida essa lista e exige nova conferência.
 Veja [QUEUE_REPORT.md](QUEUE_REPORT.md).
 
 Os mesmos recursos estão habilitados nos ambientes interno e externo:
@@ -49,7 +65,7 @@ Os mesmos recursos estão habilitados nos ambientes interno e externo:
 No mesmo perfil/navegador, ambos usam as mesmas marcações. Entre computadores ou navegadores,
 transfira o backup JSON; a fila conferida deve ser lida novamente no destino.
 
-## Seleção não pausa a atualização — 3.8.4
+## Seleção não pausa a atualização
 
 Selecionar texto, marcar linhas ou manter foco em seletores checkbox/radio não pausa mais
 os cliques automáticos. A extensão não consulta a seleção de texto nem usa classes/atributos
@@ -85,11 +101,10 @@ Há pausas para edição, menus/diálogos, carregamento e varredura da fila, um 
 controlador e nenhum observer adicional. Sem confirmação observável de término, não são
 repetidos cliques. Consulte AUTO_REFRESH.md para seletores, limites e validação real necessária.
 A atualização dos dados pelo botão nativo e a limpeza das marcações locais são opções distintas.
-O JSON continua no formato v3, intercambiável com Firefox/Chrome 3.6.0 ou posterior.
 
 ## Marcações em qualquer página de chamado
 
-O seletor de tag e as quatro caixas aparecem na fila e no breadcrumb da página individual.
+O seletor de tags e as quatro caixas de contato aparecem na fila e no breadcrumb da página individual.
 A referência completa da rota `#events/` precisa coincidir com um breadcrumb visível e único.
 O índice do breadcrumb pode variar: Página Inicial, fila, busca e links diretos usam a mesma
 referência. `eventType` e `currentIndex` não identificam o chamado. Prefixos R/S são preservados.
@@ -135,17 +150,27 @@ Fechar uma instalação permanente mantém os dados no mesmo perfil. Salve um JS
 atualizar, remover a extensão, mudar de perfil ou trocar de computador. Instalações temporárias
 não substituem uma instalação permanente assinada pela Mozilla.
 
-A migração para o esquema 3 preserva tags, tentativas e datas anteriores. Backups sem versão,
-v1 e v2 continuam aceitos. O formato JSON v3 preserva quais caixas estão marcadas, inclusive
-posições intermediárias. Para importar um backup v3, o destino precisa da versão 3.6.0 ou posterior;
-a edição Chrome 3.5.0 não lê esse formato; atualize para Chrome 3.6.0 para trocar JSON nos dois sentidos. Preferências de limpeza e cópias de recuperação não
-são transferidas no JSON normal. Importe backups pela janela de transferência, confira a prévia
-e escolha Mesclar ou Substituir; este último modo exige confirmação.
+A atualização migra os dados locais para o esquema 4 e preserva tags, tentativas e datas.
+A extensão aceita backups sem versão e versões 1 a 4. Ao salvar um backup JSON, o formato
+depende das marcações existentes e vale para ambos os navegadores.
+
+| Tags por chamado | Formato salvo | Versão mínima no destino |
+| --- | --- | --- |
+| Todos com no máximo uma tag | JSON v3 | 3.6.0 |
+| Pelo menos um com várias tags | JSON v4 | 3.9.0 |
+
+Os dois formatos preservam as posições das quatro caixas. As preferências locais e as cópias
+de recuperação ficam fora do backup normal. Na janela de transferência, confira a prévia.
+**Mesclar** mantém os registros locais sem conflito. Quando o mesmo chamado aparece nos dois
+conjuntos de marcações, a lista de tags do arquivo substitui a lista local. O mesmo critério vale
+para definições de tags com o mesmo ID e para históricos de contato. Um backup antigo sem contatos
+preserva os contatos locais ao mesclar. **Substituir** troca todos os dados locais de tags,
+marcações e contatos pelos do arquivo e exige confirmação.
 
 ## Construção e validação
 
 Veja [CONSTRUIR.md](CONSTRUIR.md), [VALIDACAO.md](VALIDACAO.md) e [PUBLICAR.md](PUBLICAR.md).
-Python 3.12+ constrói pacotes reproduzíveis; Node 24 roda os testes sem instalar dependências.
+Python 3.12+ constrói pacotes reproduzíveis. Node 24 roda os testes de dados e background sem dependências extras.
 Ferramentas de revisão como jsdom, Playwright e web-ext ficam fora da extensão.
 
 Há um único MutationObserver, com agrupamento por frame e exclusão da UI própria.
@@ -155,4 +180,4 @@ background; a UI de tags e caixas é otimista e reverte se houver erro.
 
 Permissões Firefox: storage, downloads e somente os dois hosts AssystNet declarados no manifesto.
 Não há código remoto, telemetria, sincronização automática entre computadores ou envio de dados
-a terceiros. A integração institucional real ainda precisa ser testada no Firefox da equipe.
+a terceiros. A integração institucional real ainda precisa ser testada no Firefox e no Chrome da equipe.

@@ -39,7 +39,7 @@ test('saved report includes open untagged tickets, excludes closed/absent ticket
   assert.equal(result.count, 2);
   assert.equal(result.confirmedAt, bg.read().assyst_queue_snapshot.at);
   const csv = await bg.downloads.at(-1).blob.text();
-  assert.ok(csv.includes('"S1";"Em Atendimento";"1/4"'));
+  assert.ok(csv.includes('"S1";"Redmine · Em Atendimento";"1/4"'));
   assert.ok(csv.includes('"S3";"Sem tag"'));
   assert.ok(!csv.includes('"R2"') && !csv.includes('"OLD9"'));
   assert.ok(bg.downloads.at(-1).filename.startsWith('assyst_fila_conferida_'));

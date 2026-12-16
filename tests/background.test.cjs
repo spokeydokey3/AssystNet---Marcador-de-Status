@@ -11,7 +11,7 @@ test('simultaneous assignments from different contexts do not overwrite each oth
   assert.equal(Object.keys(bg.read().assyst_ticket_tags).length, 80);
   const updated = await Promise.all([bg.send('assign', { ticket: 'S0', id: 'A' }), bg.send('assign', { ticket: 'S0', id: 'B' })]);
   assert.ok(updated.every(result => result.ok));
-  assert.equal(bg.read().assyst_ticket_tags.S0, 'B');
+  assert.deepEqual(bg.read().assyst_ticket_tags.S0, ['B', 'A']);
 });
 
 test('deletion cleans assignments; deleting all tags does not recreate defaults', async () => {
@@ -130,7 +130,8 @@ test('signing identity matches the uploaded 3.0 manifest and the new version use
   const { root } = require('./harness.cjs');
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
   assert.equal(manifest.browser_specific_settings.gecko.id, 'assyst-status-tagger@tjce.local');
-  assert.equal(manifest.version, '3.8.4');
+  assert.equal(manifest.version, '3.9.0');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'chrome/metadata.json'), 'utf8')).version, manifest.version);
   const targets = ['http://cati.tj.ce.gov.br/assystnet/*', 'https://cati.tjce.jus.br/assystnet/*'];
   assert.deepEqual(manifest.host_permissions, targets);
   assert.deepEqual(manifest.content_scripts[0].matches, targets);

@@ -28,7 +28,9 @@ button.primary:hover { background: #1d4ed8; }
 .tag-badge { font-size: 11px; font-weight: 700; padding: 5px 9px; border-radius: 12px; overflow-wrap: anywhere; }
 .tag-item .tag-badge { flex: 1; }
 #ticketList .tag-item { flex-wrap: wrap; }
-#ticketList .tag-badge { flex-basis: 100%; }
+.ticket-info { flex: 1; font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
+.ticket-tag { display: flex; align-items: center; gap: 6px; flex-basis: 100%; }
+#ticketList .btn-icon { flex-shrink: 0; }
 .tag-usage { font-size: 11px; color: #64748b; white-space: nowrap; }
 .btn-icon { padding: 6px; font-size: 12px; border-color: transparent; }
 .danger { color: #b91c1c; }
@@ -44,6 +46,11 @@ button.swatch { width: 25px; height: 25px; padding: 0; border-radius: 50%; borde
 button.swatch[aria-pressed=true] { box-shadow: 0 0 0 2px #172554; }
 .form-actions { display: flex; gap: 8px; margin-top: 12px; }
 .form-actions .primary { flex: 1; }
+#confirmation { width: min(340px, 92%); border: 0; border-radius: 12px; padding: 18px; color: inherit; overflow-wrap: anywhere; }
+#confirmation::backdrop { background: #17255466; }
+#confirmation .form-actions { justify-content: flex-end; }
+#btnConfirm { background: #b91c1c; color: white; border-color: transparent; }
+#btnConfirm:hover { background: #991b1b; }
 .backup-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
 #btnCSV { width: 100%; }
 .help { font-size: 12px; line-height: 1.5; color: #526079; margin: 8px 0; }

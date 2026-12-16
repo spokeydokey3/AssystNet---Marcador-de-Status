@@ -1,4 +1,4 @@
-AssystNet Status Tagger — Firefox 3.8.4 review notes
+AssystNet Status Tagger — Firefox 3.9.0 review notes
 
 Purpose: local ticket tags and independent operator-maintained contact checkboxes on
 http://cati.tj.ce.gov.br/assystnet/ and https://cati.tjce.jus.br/assystnet/.
@@ -7,15 +7,14 @@ requests or third-party transmission. Data uses browser.storage.local only. Perm
 remain storage/downloads and the two declared hosts. Firefox identity is preserved:
 assyst-status-tagger@tjce.local.
 
-Changes in 3.8.4:
-- At the user's request, automatic native refresh no longer pauses for text/row selection.
-  The selection API and row-selection checks/messages were removed from autoRefresh.js.
-- Focused checkbox/radio and action buttons are not mistaken for editable text fields.
-- Editable fields, open menus/dialogs, tag/contact writes, native loading and queue scans
-  still defer refresh. Selection is never cleared by the extension to permit a click.
-  The native AssystNet refresh may recreate the grid and reset selection.
-- No storage/schema/backup-format/permission changes. Popup keeps tags, JSON backup, CSV
-  report, cleanup and optional native refresh in that order.
+Changes in 3.9.0
+
+- Users can assign several tags per ticket from the queue or the ticket breadcrumb.
+  They can remove one tag without clearing other tags or contact history.
+- The popup opens the editor inline and uses an HTML dialog for deletion. Cancellation
+  leaves the record unchanged. The ticket list searches every tag on a ticket.
+- The CSV keeps a single row per open ticket and lists its tags together in the Tag column.
+- The update keeps the Firefox extension ID, permissions and supported hosts.
 
 Native refresh is disabled by default, interval 60 seconds (choices 30/60/120/300).
 Background tabs are opt-in. It clicks one uniquely associated native Dijit valueNode input
@@ -31,8 +30,10 @@ Counters are in memory only; observed UI completion does not prove server succes
 Tags begin empty on new profiles. Explicit existing definitions and legacy assignments are
 preserved. Four contact checkboxes toggle independently, without date/holiday/response locks.
 Dates and the seven-day reference are informational; no automatic ticket closure is performed.
-Storage/JSON remain schema/format 3. Legacy JSON formats are accepted; v3 requires Firefox
-or Chrome 3.6.0+. Unknown future schemas are rejected without rewriting their data.
+Local schema 4 keeps legacy single IDs and stores lists for multi-tag tickets.
+The importer reads prior formats. JSON exports use v3 when no ticket has multiple tags
+and v4 otherwise. Reading v4 requires 3.9.0 or newer. Future schemas are rejected
+without rewriting their data.
 
 Automatic cleanup is enabled by default for the complete own queue in the full monitor or
 uniquely scoped homepage panel. It rejects detected filters/loading, ambiguous/incomplete
@@ -52,14 +53,16 @@ Normal JSON transfers tags/contacts, not computer-local queue snapshots or prefe
 Build: ten readable runtime files; no framework, bundler, transpiler, minifier or external
 runtime library. Shared source ZIP includes build.py and CONSTRUIR.md. Python 3.12+:
   python3 build.py --browser firefox
-Output: releases/AssystNet-3.8.4-submissao.zip. Tested with Linux/Python 3.12.14.
+Output: releases/AssystNet-3.9.0-submissao.zip. Tested with Linux/Python 3.12.14.
 No npm or network is required to build. Runtime bytes are copied unchanged with fixed ZIP
 metadata; REPRODUCAO.txt records SHA-256. Chrome adapters are excluded from Firefox ZIP.
 Source-to-submission reproduction is checked byte for byte.
 
-Validation: 72 Node tests, 36 simulated-DOM scenarios, eight Chromium UI/Blob/refresh cases
-with simulated extension APIs/server; web-ext 10.8.0 lint with zero errors/warnings/notices.
-The regression keeps actual text/row selection and focused checked selectors while refresh
-completes twice on both hosts/views. No authenticated institutional session was accessed.
-Real Ajax/Dojo behavior, filter preservation and both deployments need operator validation.
-No credentials, real operational backups or ticket details are included in this submission.
+Validation
+
+The Firefox ZIP passed web-ext 10.8.0 lint and temporary installation on Firefox ESR.
+The native popup was tested in a separate profile. A copy restricted to a local test
+page was used for the 3.8.4 upgrade and interactions with synthetic ticket rows.
+No authenticated institutional session was accessed. Real Ajax/Dojo behavior, filter
+preservation and both deployments need operator validation. No credentials, real
+operational backups or ticket details are included in this submission.

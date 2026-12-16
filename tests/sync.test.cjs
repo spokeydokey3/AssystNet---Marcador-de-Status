@@ -89,7 +89,7 @@ test('fresh edits during the scan are preserved for queue members; no-change sca
   const options = { capture: async () => { await bg.send('assign', { ticket: 'S1', id: 'ATENDIMENTO' }); return capture(); }, verify: capture() };
   bg = background(initial(), options);
   assert.ok((await bg.send('syncQueue')).ok);
-  assert.equal(bg.read().assyst_ticket_tags.S1, 'ATENDIMENTO');
+  assert.deepEqual(bg.read().assyst_ticket_tags.S1, ['REDMINE', 'ATENDIMENTO']);
   const checkpoint = bg.read().assyst_cleanup_backup;
   assert.ok((await bg.send('syncQueue')).ok);
   assert.deepEqual(bg.read().assyst_cleanup_backup, checkpoint);
@@ -103,4 +103,19 @@ test('recovery checkpoint can be exported and survives a simulated browser resta
   assert.equal(backup.formatVersion, 3); assert.equal(backup.assyst_ticket_tags.S9, 'REDMINE');
   assert.ok((await bg.send('restoreCleanup')).ok);
   assert.equal(bg.read().assyst_ticket_tags.S9, 'REDMINE');
+});
+
+test('undo restores every missing definition of a multi-tag ticket and preserves newer definitions', async () => {
+  const data = initial();
+  data.assyst_ticket_tags.S9 = ['REDMINE', 'ATENDIMENTO'];
+  const bg = background(data, { capture: capture() });
+  assert.ok((await bg.send('syncQueue')).ok);
+  assert.equal(bg.read().assyst_cleanup_backup.formatVersion, 4);
+  assert.ok((await bg.send('deleteTag', { id: 'ATENDIMENTO' })).ok);
+  assert.ok((await bg.send('saveTag', { tag: { id: 'REDMINE', label: 'Outro nome', bg: '#444' } })).ok);
+  assert.ok((await bg.send('restoreCleanup')).ok);
+  const restored = bg.read();
+  assert.deepEqual(restored.assyst_ticket_tags.S9, data.assyst_ticket_tags.S9);
+  assert.deepEqual(restored.assyst_tags.map(tag => tag.label), ['Outro nome', 'Em Atendimento']);
+  assert.equal(restored.assyst_ticket_tags.R2, undefined);
 });

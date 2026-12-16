@@ -46,6 +46,18 @@ test('merge preserves local data and incoming values win conflicts', () => {
   assert.equal(merged.assyst_tags.find(item => item.id === 'VIP').label, 'Novo nome');
 });
 
+test('multiple tag IDs normalize safely and the report keeps one row per ticket', () => {
+  const state = data.parseBackup({ formatVersion: 4, assyst_tags: [tag],
+    assyst_ticket_tags: { S1: ['VIP', 'OUTRA', 'VIP'], S2: ['VIP'], S3: [] } });
+  assert.deepEqual(clone(state.assyst_ticket_tags), { S1: ['VIP', 'OUTRA'], S2: 'VIP' });
+  const csv = data.csv(state);
+  assert.equal(csv.split('\r\n').length, 4);
+  assert.ok(csv.includes('"S1";"Ação urgente · OUTRA";'));
+  for (const invalid of ['NONE', null, '__proto__', {}, ['VIP']]) {
+    assert.throws(() => data.parseBackup({ formatVersion: 4, assyst_ticket_tags: { S1: ['VIP', invalid] } }));
+  }
+});
+
 test('CSV uses BOM, semicolon, quoted cells and CRLF; formulas are neutralized', () => {
   const state = data.normalize({ assyst_tags: [{ ...tag, label: '=HYPERLINK("x");ação' }],
     assyst_ticket_tags: { S12: 'VIP', '=1+1': 'VIP' } });

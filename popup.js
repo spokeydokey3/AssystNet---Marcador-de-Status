@@ -30,13 +30,26 @@ document.addEventListener('DOMContentLoaded', async () => {
   async function run(operation) {
     if (busy) return;
     busy = true;
-    document.querySelectorAll('button').forEach(button => { button.disabled = true; });
+    document.querySelectorAll('main button').forEach(button => { button.disabled = true; });
     try { await operation(); }
     catch (error) { feedback(error.message, true); }
     finally {
       busy = false;
-      document.querySelectorAll('button').forEach(button => { button.disabled = false; });
+      document.querySelectorAll('main button').forEach(button => { button.disabled = false; });
     }
+  }
+
+  // The extension popup may suppress window.confirm. Keep confirmation in its own document.
+  function confirmAction(title, message, action) {
+    const dialog = $('confirmation');
+    $('confirmTitle').textContent = title;
+    $('confirmMessage').textContent = message;
+    $('btnConfirm').textContent = action;
+    dialog.returnValue = ''; // Escape must never reuse a previous confirmation.
+    return new Promise(resolve => {
+      dialog.addEventListener('close', () => resolve(dialog.returnValue === 'confirm'), { once: true });
+      dialog.showModal();
+    });
   }
 
   async function showRefreshStatus() {
@@ -44,6 +57,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       const result = await request('refreshStatus', sourceTabId !== undefined ? { sourceTabId } : {});
       $('refreshStatus').textContent = result.status.message;
     } catch { $('refreshStatus').textContent = 'Não foi possível verificar esta aba. Reabra a extensão a partir do AssystNet.'; }
+  }
+
+  function tagBadge(tag) {
+    const badge = document.createElement('span'); badge.className = 'tag-badge';
+    badge.textContent = tag.label; badge.style.backgroundColor = tag.bg; badge.style.color = tag.color;
+    return badge;
   }
 
   function renderTags() {
@@ -67,14 +86,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     $('btnUpgradeBackup').hidden = !state.assyst_has_upgrade_backup;
     renderTickets();
     const usage = new Map();
-    for (const id of Object.values(state.assyst_ticket_tags)) usage.set(id, (usage.get(id) || 0) + 1);
+    for (const value of Object.values(state.assyst_ticket_tags)) {
+      for (const id of AssystData.tagIds(value)) usage.set(id, (usage.get(id) || 0) + 1);
+    }
     const search = $('tagSearch').value.toLocaleLowerCase('pt-BR').trim();
     const tags = state.assyst_tags.filter(tag => tag.label.toLocaleLowerCase('pt-BR').includes(search));
     $('tagList').replaceChildren();
     for (const tag of tags) {
       const item = document.createElement('div'); item.className = 'tag-item';
-      const badge = document.createElement('span'); badge.className = 'tag-badge';
-      badge.textContent = tag.label; badge.style.backgroundColor = tag.bg; badge.style.color = tag.color;
       const count = document.createElement('span'); count.className = 'tag-usage';
       count.textContent = String(usage.get(tag.id) || 0); count.title = 'Chamados marcados';
       const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'btn-icon'; edit.textContent = 'Editar';
@@ -83,18 +102,22 @@ document.addEventListener('DOMContentLoaded', async () => {
         $('tagId').value = tag.id; $('tagName').value = tag.label;
         $('formTitle').textContent = 'Editar tag'; $('btnSaveTag').textContent = 'Salvar alterações';
         $('tagEditor').open = true;
-        $('btnCancelEdit').hidden = false; setColor(tag.bg); $('tagName').focus();
+        $('btnCancelEdit').hidden = false; setColor(tag.bg);
+        $('tagName').focus({ preventScroll: true });
+        $('tagName').select();
+        $('tagEditor').scrollIntoView({ block: 'center' });
       });
       const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'btn-icon danger'; remove.textContent = 'Excluir';
       remove.setAttribute('aria-label', `Excluir ${tag.label}`);
       remove.addEventListener('click', () => run(async () => {
-        if (!confirm(`Excluir “${tag.label}” e remover a marcação de ${usage.get(tag.id) || 0} chamado(s)? Salve um backup se quiser recuperar depois.`)) return;
+        if (!await confirmAction(`Excluir “${tag.label}”?`,
+          `A tag será excluída e removida de ${usage.get(tag.id) || 0} chamado(s). As outras tags e os contatos serão preservados. Salve um backup se quiser recuperar depois.`, 'Excluir tag')) return;
         await request('deleteTag', { id: tag.id });
         if ($('tagId').value === tag.id) resetForm();
         feedback('Tag excluída e marcações removidas.');
       }));
       edit.disabled = busy; remove.disabled = busy;
-      item.append(badge, count, edit, remove); $('tagList').append(item);
+      item.append(tagBadge(tag), count, edit, remove); $('tagList').append(item);
     }
     if (!tags.length) {
       const empty = document.createElement('p'); empty.className = 'empty';
@@ -105,44 +128,51 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function renderTickets() {
     if (!state || !$('ticketManager').open) return;
-    const labels = new Map(state.assyst_tags.map(tag => [tag.id, tag.label]));
+    const tags = new Map(state.assyst_tags.map(tag => [tag.id, tag]));
     const search = $('ticketSearch').value.trim().toLocaleLowerCase('pt-BR');
     const entries = [...new Set([...Object.keys(state.assyst_ticket_tags),
       ...Object.keys(state.assyst_contacts).filter(ticket => { const info = AssystData.contactInfo(state.assyst_contacts[ticket]); return info.count || info.respondedOn; })])]
-      .map(ticket => [ticket, state.assyst_ticket_tags[ticket]])
-      .filter(([ticket, id]) => (ticket + ' ' + (labels.get(id) || id || 'Sem tag')).toLocaleLowerCase('pt-BR').includes(search))
+      .map(ticket => [ticket, AssystData.tagIds(state.assyst_ticket_tags[ticket]).map(id => tags.get(id))])
+      .filter(([ticket, items]) => !search || (ticket + ' ' + (items.map(tag => tag.label).join(' ') || 'Sem tag')).toLocaleLowerCase('pt-BR').includes(search))
       .sort(([a], [b]) => a.localeCompare(b, 'pt-BR', { numeric: true }));
     $('ticketList').replaceChildren();
-    for (const [ticket, id] of entries.slice(0, ticketLimit)) {
+    for (const [ticket, items] of entries.slice(0, ticketLimit)) {
       const item = document.createElement('div'); item.className = 'tag-item';
-      const label = document.createElement('span'); label.className = 'tag-badge';
-      const contact = AssystData.contactInfo(state.assyst_contacts[ticket]);
-      label.textContent = `${ticket} · ${labels.get(id) || id || 'Sem tag'}${contact.count ? ` · Contato ${contact.count}/4` : ''}`;
-      if (contact.count) label.title = contact.markedOn.map((date, index) => date ? `${index + 1}ª marcação: ${AssystData.displayDate(date)}` : '').filter(Boolean).join(' · ') + '. ' + contact.status;
+      const label = document.createElement('span'); label.className = 'ticket-info';
+      const expected = state.assyst_contacts[ticket];
+      const contact = AssystData.contactInfo(expected);
+      label.textContent = ticket + (items.length ? '' : ' · Sem tag') + (contact.count ? ` · Contato ${contact.count}/4` : '');
       item.append(label);
-      if (contact.count) {
+      if (contact.count || contact.respondedOn) {
+        label.title = [...contact.markedOn.map((date, index) => date ? `${index + 1}ª marcação: ${AssystData.displayDate(date)}` : ''), contact.status].filter(Boolean).join(' · ');
         const clear = document.createElement('button'); clear.type = 'button'; clear.className = 'btn-icon danger';
         clear.textContent = 'Limpar contatos'; clear.disabled = busy;
         clear.setAttribute('aria-label', `Limpar contatos do chamado ${ticket}`);
         clear.addEventListener('click', () => run(async () => {
-          if (!confirm(`Apagar as datas de contato do chamado ${ticket}? A tag será preservada. Salve um backup para recuperar o histórico.`)) return;
-          await request('contact', { ticket, operation: 'clear', expected: state.assyst_contacts[ticket] });
+          if (!await confirmAction(`Limpar contatos do chamado ${ticket}?`,
+            'As tags serão preservadas. Salve um backup antes de limpar para recuperar o histórico.', 'Limpar contatos')) return;
+          await request('contact', { ticket, operation: 'clear', expected });
           feedback(`Contatos do chamado ${ticket} removidos.`);
         }));
         item.append(clear);
       }
-      const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'btn-icon danger';
-      remove.textContent = 'Remover tag'; remove.disabled = busy; remove.hidden = !id;
-      remove.setAttribute('aria-label', `Remover marcação do chamado ${ticket}`);
-      remove.addEventListener('click', () => run(async () => {
-        if (!confirm(`Remover a marcação do chamado ${ticket}? A tag continuará disponível para os outros chamados.`)) return;
-        await request('assign', { ticket, id: 'NONE' });
-        feedback(`Marcação do chamado ${ticket} removida.`);
-      }));
-      item.append(remove); $('ticketList').append(item);
+      for (const tag of items) {
+        const row = document.createElement('div'); row.className = 'ticket-tag';
+        const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'btn-icon danger remove-tag';
+        remove.textContent = 'Remover tag'; remove.disabled = busy;
+        remove.setAttribute('aria-label', `Remover ${tag.label} do chamado ${ticket}`);
+        remove.addEventListener('click', () => run(async () => {
+          if (!await confirmAction(`Remover “${tag.label}” do chamado ${ticket}?`,
+            'As demais tags e os contatos serão preservados. A tag continuará disponível.', 'Remover tag')) return;
+          await request('removeTag', { ticket, id: tag.id });
+          feedback(`Tag “${tag.label}” removida do chamado ${ticket}.`);
+        }));
+        row.append(tagBadge(tag), remove); item.append(row);
+      }
+      $('ticketList').append(item);
     }
     $('btnMoreTickets').hidden = entries.length <= ticketLimit;
-    $('ticketListCount').textContent = entries.length ? `${Math.min(ticketLimit, entries.length)} de ${entries.length} marcações.` : 'Nenhuma marcação encontrada.';
+    $('ticketListCount').textContent = entries.length ? `${Math.min(ticketLimit, entries.length)} de ${entries.length} chamado(s).` : 'Nenhuma marcação encontrada.';
   }
   $('ticketManager').addEventListener('toggle', renderTickets);
   $('ticketSearch').addEventListener('input', () => { ticketLimit = 80; renderTickets(); });
@@ -246,7 +276,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('btnConfirmImport').addEventListener('click', () => run(async () => {
     if (!pendingImport) return;
     const mode = $('importMode').value;
-    if (mode === 'replace' && !confirm('Substituir todas as tags e marcações deste computador? Esta ação não pode ser desfeita sem um backup.')) return;
+    if (mode === 'replace' && !await confirmAction('Substituir todas as tags, marcações e contatos deste computador?',
+      'Esta ação não pode ser desfeita sem um backup.', 'Substituir dados')) return;
     await request('import', { backup: pendingImport, mode });
     pendingImport = null; $('importPreview').hidden = true; resetForm();
     feedback('Backup importado. As abas abertas do AssystNet são atualizadas automaticamente.');
@@ -280,7 +311,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const payload = sourceTabId !== undefined ? { sourceTabId } : {};
     let result = await request('syncQueue', payload);
     if (result.needsEmptyConfirmation) {
-      if (!confirm('A fila foi lida como vazia. Deseja limpar todas as marcações e contatos salvos? Será guardada uma cópia para recuperação.')) return;
+      if (!await confirmAction('Limpar todas as marcações e contatos salvos?',
+        'A fila foi lida como vazia. Será guardada uma cópia para recuperação.', 'Limpar tudo')) return;
       result = await request('syncQueue', { ...payload, allowEmpty: true });
     }
     feedback(`Fila conferida: ${result.total} chamado(s). ${result.removed} registro(s) antigo(s) removido(s).`);

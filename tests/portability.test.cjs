@@ -24,6 +24,30 @@ async function chromeJSON(bg) {
   return bg.files.at(-1).text;
 }
 
+test('upgrading schema 3, adding tags and transferring v4 in both directions preserves contacts and assignments', async () => {
+  const previous = { ...fixture(), assyst_schema_version: 3 };
+  const ch = chrome(previous);
+  assert.ok((await ch.send('get')).ok);
+  assert.equal(ch.read().assyst_upgrade_backup.formatVersion, 3);
+  assert.deepEqual(ch.read().assyst_upgrade_backup.assyst_ticket_tags, previous.assyst_ticket_tags);
+  const tag = { id: 'B', label: 'Revisão', bg: '#ff7' };
+  assert.ok((await ch.send('createAndAssign', { tag, ticket: 'R2478233' })).ok);
+  const json = await chromeJSON(ch);
+  assert.equal(JSON.parse(json).formatVersion, 4);
+  const ff = firefox();
+  assert.ok((await ff.send('import', { mode: 'replace', backup: json })).ok);
+  assert.deepEqual(ff.read().assyst_ticket_tags.R2478233, ['A', 'B']);
+  assert.deepEqual(dataOnly(ff.read()), dataOnly(ch.read()));
+  const other = chrome({ assyst_ticket_tags: { LOCAL: 'REDMINE' } });
+  assert.ok((await other.send('import', { mode: 'merge', backup: await ffJSON(ff) })).ok);
+  assert.deepEqual(other.read().assyst_ticket_tags, { ...ff.read().assyst_ticket_tags, LOCAL: 'REDMINE' });
+  assert.ok((await other.send('removeTag', { ticket: 'R2478233', id: 'A' })).ok);
+  assert.equal(other.read().assyst_ticket_tags.R2478233, 'B');
+  assert.equal(other.read().assyst_ticket_tags.S111, 'A');
+  assert.deepEqual(other.read().assyst_contacts, previous.assyst_contacts);
+  assert.equal(JSON.parse(await chromeJSON(other)).formatVersion, 3);
+});
+
 test('Firefox 3.6 JSON imports into Chrome with Unicode, full references and independent checkbox positions', async () => {
   const ff = firefox(fixture());
   const json = await ffJSON(ff);
@@ -56,7 +80,7 @@ test('Chrome 3.5 state and v1/v2 backups migrate; restart keeps data and export 
   const previous = { assyst_schema_version: 2, assyst_ticket_tags: { R1: 'REDMINE' }, assyst_contacts: { R1: oldContact } };
   let ch = chrome(previous); assert.ok((await ch.send('get')).ok);
   assert.deepEqual(ch.read().assyst_contacts.R1.markedOn, [...oldContact.attempts, null]);
-  assert.equal(ch.read().assyst_schema_version, 3);
+  assert.equal(ch.read().assyst_schema_version, 4);
   assert.ok((await ch.send('import', { backup: { formatVersion: 1, assyst_ticket_tags: { S2: 'ATENDIMENTO' } }, mode: 'merge' })).ok);
   assert.ok((await ch.send('import', { backup: { formatVersion: 2, assyst_contacts: { S3: oldContact } }, mode: 'merge' })).ok);
   const before = ch.read(); ch = chrome(before); assert.ok((await ch.send('get')).ok);

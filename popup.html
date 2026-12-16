@@ -41,7 +41,7 @@
     </details>
     <details id="ticketManager" class="card">
       <summary>Chamados marcados</summary>
-      <p class="help">Consulte marcações e contatos pelo número, mesmo se o chamado já saiu da fila. Remover uma tag preserva os contatos; limpar contatos preserva a tag.</p>
+      <p class="help">Consulte marcações e contatos mesmo se o chamado já saiu da fila. Remover uma tag preserva as demais e os contatos. Limpar contatos preserva as tags.</p>
       <label for="ticketSearch">Buscar chamado ou tag</label>
       <input type="search" id="ticketSearch" placeholder="Ex.: S2471375">
       <div id="ticketList" class="tag-list"></div>
@@ -55,7 +55,7 @@
         <button id="btnExport" class="primary">Salvar backup JSON</button>
         <button id="btnImport">Importar backup JSON</button>
       </div>
-      <p class="help">O JSON inclui todas as tags e os registros ainda salvos após as limpezas. A cópia anterior à limpeza é separada. Backups com caixas independentes exigem a versão 3.6.0 ou posterior; os formatos antigos continuam aceitos.</p>
+      <p class="help">O JSON inclui todas as tags e os registros ainda salvos após as limpezas. A cópia anterior à limpeza é separada. Para importar várias tags por chamado, use a versão 3.9.0 ou posterior no Chrome ou Firefox. Caixas independentes exigem a versão 3.6.0 ou posterior. Backups antigos continuam aceitos.</p>
       <button id="btnTransferTab" class="text-button">Abrir transferência em uma janela</button>
       <button id="btnUpgradeBackup" class="text-button" hidden>Salvar cópia anterior à migração</button>
       <input type="file" id="fileInput" accept=".json,application/json" hidden>
@@ -104,6 +104,14 @@
     </section>
     <p id="feedback" role="status" aria-live="polite"></p>
   </main>
+  <dialog id="confirmation" aria-labelledby="confirmTitle" aria-describedby="confirmMessage">
+    <h2 id="confirmTitle"></h2>
+    <p id="confirmMessage" class="help"></p>
+    <form method="dialog" class="form-actions">
+      <button id="btnCancel" value="cancel" autofocus>Cancelar</button>
+      <button id="btnConfirm" value="confirm"></button>
+    </form>
+  </dialog>
   <script src="data.js"></script>
   <script src="popup.js"></script>
 </body>

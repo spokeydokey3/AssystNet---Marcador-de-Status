@@ -2,7 +2,7 @@
   'use strict';
 
   const CELL = 'td.field-eventRef';
-  const SELECT = 'select.assyst-tag-select';
+  const TAG_BUTTON = 'button.assyst-tag-select';
   const CONTACT = '.assyst-contact-controls';
   const OWNED = '[data-assyst-ui]';
   const pendingCells = new Set();
@@ -39,6 +39,7 @@
     }
     tagsVersion = JSON.stringify(tags);
     tagsById = new Map(tags.map(tag => [tag.id, tag]));
+    activeDialog?.refreshTags?.();
   }
 
   function schedule() {
@@ -61,7 +62,7 @@
   }
 
   function ticketIn(cell) {
-    // Avoid cloning the complete cell and its dropdown on every mutation.
+    // Avoid cloning the complete cell and its controls on every mutation.
     const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT, {
       acceptNode(node) {
         return node.parentElement?.closest(`${OWNED}, .axios-offscreen-content`)
@@ -73,51 +74,72 @@
     return text.trim();
   }
 
-  function styleSelect(select, status) {
-    const tag = tagsById.get(status);
-    const actual = tag ? status : 'NONE';
-    select.value = actual;
-    select.dataset.statusId = actual;
-    select.style.setProperty('background-color', tag?.bg || '#E5E7EB', 'important');
-    select.style.setProperty('color', tag?.color || '#374151', 'important');
-    select.title = tag ? tag.label : 'Escolher uma tag';
-  }
-
-  function options(select) {
-    const nodes = [];
-    for (const [id, label] of [['NONE', '+ Tag'], ...[...tagsById.values()].map(tag => [tag.id, tag.label]), ['CREATE_NEW', '+ Criar tag…']]) {
-      const option = document.createElement('option'); option.value = id; option.textContent = label;
-      option.style.backgroundColor = '#FFFFFF'; option.style.color = '#111827'; nodes.push(option);
+  function selectedIds(ticket) {
+    const ids = new Set(AssystData.tagIds(state.assyst_ticket_tags[ticket]));
+    for (const [id, change] of pendingAssignments.get(ticket) || []) {
+      if (change.add) ids.add(id);
+      else ids.delete(id);
     }
-    select.replaceChildren(...nodes);
-    select.value = tagsById.has(select.dataset.statusId) ? select.dataset.statusId : 'NONE';
-    select.dataset.optionsHash = tagsVersion;
+    return ids;
   }
 
-  function createSelect() {
-    const select = document.createElement('select');
-    select.className = 'assyst-tag-select'; select.dataset.assystUi = 'select';
-    const styles = { 'font-family': 'system-ui, sans-serif', 'font-size': '10px', 'font-weight': '700',
-      'border': '1px solid rgba(0,0,0,.2)', 'border-radius': '10px', 'padding': '1px 5px',
-      'cursor': 'pointer', 'margin-left': '6px', 'max-width': '95px', 'width': 'auto',
-      'height': 'auto', 'min-height': '0', 'display': 'inline-block', 'vertical-align': 'middle' };
-    for (const [name, value] of Object.entries(styles)) select.style.setProperty(name, value, 'important');
-    for (const event of ['mousedown', 'click', 'dblclick', 'keydown']) select.addEventListener(event, e => e.stopPropagation());
-    select.addEventListener('change', event => {
-      event.stopPropagation();
-      // Read the current identity; dgrid may reuse this same cell for another ticket.
-      const ticket = select.dataset.ticketId;
-      const id = select.value;
-      if (globalThis.AssystDetailView && !globalThis.AssystDetailView.canEdit(select, ticket)) {
-        showError('Aguarde o carregamento do chamado antes de alterar a marcação.');
-        return;
-      }
-      if (id === 'CREATE_NEW') {
-        styleSelect(select, select.dataset.statusId || 'NONE');
-        showCreateDialog(ticket, select);
-      } else assign(ticket, id, select);
+  function renderTagButton(button, ticket) {
+    const tags = [...selectedIds(ticket)].map(id => tagsById.get(id)).filter(Boolean);
+    const signature = JSON.stringify([ticket, tags]);
+    if (button.dataset.rendered === signature) return;
+    button.dataset.rendered = signature;
+    button.dataset.ticketId = ticket;
+    const names = tags.map(tag => tag.label).join(' · ');
+    button.title = names ? names + ' — Alterar tags' : 'Adicionar tags';
+    button.setAttribute('aria-label', 'Tags do chamado ' + ticket + (names ? ': ' + names : ''));
+    button.replaceChildren();
+    // Keep the virtual grid compact, with space for the four contact controls.
+    const detail = !!button.closest('[data-assyst-ui="detail-controls"]');
+    const limit = detail ? 3 : 2;
+    if (!tags.length) button.textContent = '+ Tag';
+    for (const tag of tags.slice(0, limit)) {
+      const badge = element('span', tag.label, button);
+      badge.style.cssText = 'all: initial; font: inherit; min-width: 0; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; border-radius: 8px; padding: 1px 5px;';
+      badge.style.backgroundColor = tag.bg;
+      badge.style.color = tag.color;
+    }
+    if (tags.length > limit) element('span', '+' + (tags.length - limit), button).style.flexShrink = '0';
+    button.style.setProperty('max-width', detail ? '300px' : '95px', 'important');
+  }
+
+  function validTarget(button, ticket) {
+    if (!button.isConnected || button.dataset.ticketId !== ticket) return false;
+    const cell = button.closest(CELL);
+    if (cell) return ticketIn(cell) === ticket;
+    return !!button.closest('[data-assyst-ui="detail-controls"]') && !!globalThis.AssystDetailView?.canEdit(button, ticket);
+  }
+
+  function createTagButton() {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'assyst-tag-select'; button.dataset.assystUi = 'tags';
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.style.cssText = 'all: initial !important; display: inline-flex !important; align-items: center !important; gap: 2px !important; vertical-align: middle !important; box-sizing: border-box !important; margin-left: 6px !important; padding: 1px 4px !important; border: 1px solid #cbd5e1 !important; border-radius: 10px !important; background: #f1f5f9 !important; color: #334155 !important; font: 700 10px/14px system-ui,sans-serif !important; cursor: pointer !important; white-space: nowrap !important;';
+    button.addEventListener('focus', () => button.style.setProperty('outline', '2px solid #2563eb', 'important'));
+    button.addEventListener('blur', () => button.style.setProperty('outline', 'none', 'important'));
+    for (const event of ['mousedown', 'click', 'dblclick', 'keydown']) button.addEventListener(event, e => e.stopPropagation());
+    button.addEventListener('click', () => {
+      const ticket = button.dataset.ticketId;
+      if (!validTarget(button, ticket)) return;
+      if (!tagsById.size) showCreateDialog(ticket, button);
+      else showTagDialog(ticket, button);
     });
-    return select;
+    return button;
+  }
+
+  function bindControls(target, ticket) {
+    let button = target.querySelector(TAG_BUTTON);
+    let contacts = target.querySelector(CONTACT);
+    if (!button) { button = createTagButton(); target.append(button); }
+    if (!contacts) { contacts = createContacts(); target.append(contacts); }
+    renderTagButton(button, ticket);
+    contacts.dataset.ticketId = ticket;
+    renderContacts(contacts);
   }
 
   function flush() {
@@ -126,23 +148,9 @@
     const cells = [...pendingCells]; pendingCells.clear();
     for (const cell of cells) {
       if (!cell.isConnected) continue;
-      let select = cell.querySelector(SELECT);
-      let contacts = cell.querySelector(CONTACT);
-      if (!cell.matches(CELL)) { select?.remove(); contacts?.remove(); continue; }
-      const ticket = ticketIn(cell);
-      if (!ticket) { select?.remove(); contacts?.remove(); continue; }
-      if (!select) { select = createSelect(); cell.append(select); }
-      if (!contacts) { contacts = createContacts(); cell.append(contacts); }
-      contacts.dataset.ticketId = ticket;
-      renderContacts(contacts);
-      if (select.dataset.optionsHash !== tagsVersion) options(select);
-      const changedTicket = select.dataset.ticketId !== ticket;
-      select.dataset.ticketId = ticket;
-      select.setAttribute('aria-label', `Tag do chamado ${ticket}`);
-      const id = pendingAssignments.get(ticket)?.id || state.assyst_ticket_tags[ticket] || 'NONE';
-      if (changedTicket || select.dataset.statusId !== id || select.dataset.styleVersion !== tagsVersion) {
-        styleSelect(select, id); select.dataset.styleVersion = tagsVersion;
-      }
+      const ticket = cell.matches(CELL) && ticketIn(cell);
+      if (ticket) bindControls(cell, ticket);
+      else { cell.querySelector(TAG_BUTTON)?.remove(); cell.querySelector(CONTACT)?.remove(); }
     }
   }
 
@@ -256,32 +264,80 @@
     const close = element('button', 'Fechar', panel.box); close.type = 'button'; close.addEventListener('click', panel.close); close.focus();
   }
 
-  function optimistic(ticket, id, tag) {
-    const token = Symbol(ticket);
-    pendingAssignments.set(ticket, { id, token });
+  // Track pending changes separately so rapid clicks on different tags compose.
+  function optimistic(ticket, id, add, tag) {
+    const changes = pendingAssignments.get(ticket) || new Map();
+    const change = { add };
+    changes.set(id, change);
+    pendingAssignments.set(ticket, changes);
     if (tag) { temporaryTags.set(tag.id, tag); rebuildTags(); }
-    // Apply synchronously, before starting any storage Promise.
-    for (const select of document.querySelectorAll(SELECT)) {
-      if (tag) options(select);
-      if (select.dataset.ticketId === ticket) styleSelect(select, id);
+    for (const button of document.querySelectorAll(TAG_BUTTON)) {
+      if (button.dataset.ticketId === ticket) renderTagButton(button, ticket);
     }
-    return token;
+    return () => {
+      if (changes.get(id) === change) changes.delete(id);
+      if (!changes.size) pendingAssignments.delete(ticket);
+      if (tag) { temporaryTags.delete(tag.id); rebuildTags(); }
+      activeDialog?.refreshTags?.();
+      queueVisibleCells();
+    };
   }
 
-  async function finishOptimistic(ticket, token, tagId) {
-    if (pendingAssignments.get(ticket)?.token === token) pendingAssignments.delete(ticket);
-    if (tagId) { temporaryTags.delete(tagId); rebuildTags(); }
-    queueVisibleCells();
-  }
+  function showTagDialog(ticket, opener) {
+    const panel = dialog('Tags · ' + ticket, opener);
+    if (!panel) return;
+    element('p', 'Marque quantas tags quiser. Cada alteração é salva automaticamente.', panel.box);
+    const list = element('div', undefined, panel.box);
+    list.className = 'tag-list';
+    const error = element('p', '', panel.box);
+    error.className = 'error'; error.setAttribute('role', 'alert');
+    const actions = element('div', undefined, panel.box); actions.className = 'actions';
+    const create = element('button', '+ Criar tag', actions);
+    create.addEventListener('click', () => {
+      panel.close();
+      if (validTarget(opener, ticket)) showCreateDialog(ticket, opener);
+    });
+    const done = element('button', 'Concluir', actions);
+    done.className = 'primary'; done.addEventListener('click', panel.close);
 
-  async function assign(ticket, id, opener) {
-    if (globalThis.AssystDetailView && !globalThis.AssystDetailView.canEdit(opener, ticket)) return;
-    const token = optimistic(ticket, id);
-    try { await request('assign', { ticket, id }); }
-    catch (error) {
-      try { await request('get'); } catch { /* Keep the last confirmed state. */ }
-      showError(error.message);
-    } finally { await finishOptimistic(ticket, token); }
+    let version;
+    function refreshTags() {
+      if (version !== tagsVersion) {
+        version = tagsVersion;
+        list.replaceChildren();
+        for (const tag of tagsById.values()) {
+          const row = element('label', undefined, list);
+          const input = element('input', undefined, row);
+          input.type = 'checkbox'; input.value = tag.id;
+          const badge = element('span', tag.label, row);
+          badge.className = 'preview'; badge.style.backgroundColor = tag.bg; badge.style.color = tag.color;
+        }
+      }
+      const selected = selectedIds(ticket);
+      for (const box of list.querySelectorAll('input')) box.checked = selected.has(box.value);
+    }
+    activeDialog.refreshTags = refreshTags;
+    refreshTags();
+    list.addEventListener('change', async event => {
+      const box = event.target;
+      if (!validTarget(opener, ticket)) {
+        panel.close();
+        showError('O chamado mudou. Abra as tags no chamado atual.');
+        return;
+      }
+      const add = box.checked;
+      const id = box.value;
+      error.textContent = '';
+      const finish = optimistic(ticket, id, add);
+      try {
+        await request(add ? 'assign' : 'removeTag', { ticket, id });
+      } catch (failure) {
+        try { await request('get'); } catch { /* Keep the last confirmed state. */ }
+        if (error.isConnected) error.textContent = failure.message;
+        else showError(failure.message);
+      } finally { finish(); }
+    });
+    (list.querySelector('input:checked') || list.querySelector('input') || create).focus();
   }
 
   function element(tag, text, parent) {
@@ -305,6 +361,11 @@
       label { display: block; font-size: 12px; font-weight: 600; margin: 12px 0 5px; }
       input[type=text] { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; }
       input[type=color] { width: 50px; height: 38px; padding: 2px; border: 1px solid #cbd5e1; border-radius: 8px; background: white; cursor: pointer; }
+      .tag-list { max-height: 45vh; overflow-y: auto; }
+      .tag-list label { display: flex; align-items: center; gap: 9px; margin: 0; padding: 6px; border-radius: 8px; cursor: pointer; }
+      .tag-list label:hover, .tag-list label:focus-within { background: #eff6ff; }
+      .tag-list input { margin: 0; width: 16px; height: 16px; accent-color: #2563eb; cursor: pointer; }
+      .tag-list .preview { max-width: calc(100% - 25px); font-size: 12px; }
       .colors,.actions { display: flex; gap: 8px; align-items: center; margin-top: 12px; } .colors input[type=text] { width: 100px; font: 13px monospace; }
       .preview { font-size: 11px; font-weight: 700; padding: 5px 9px; border-radius: 20px; overflow-wrap: anywhere; max-width: 130px; }
       button { padding: 10px 14px; font: 600 13px system-ui,sans-serif; border: 1px solid #cbd5e1; border-radius: 8px; background: #f8fafc; color: #17233c; cursor: pointer; }
@@ -371,7 +432,7 @@
     form.addEventListener('submit', async event => {
       event.preventDefault();
       if (save.disabled) return;
-      if (globalThis.AssystDetailView && !globalThis.AssystDetailView.canEdit(opener, ticket)) {
+      if (!validTarget(opener, ticket)) {
         errorText.textContent = 'O chamado mudou. Reabra o formulário no chamado atual.';
         return;
       }
@@ -383,7 +444,7 @@
         tag = AssystData.tag({ id, label: name.value.trim(), bg: AssystData.hex(hex.value) });
       }
       catch (error) { errorText.textContent = error.message; return; }
-      const token = optimistic(ticket, tag.id, tag);
+      const finish = optimistic(ticket, tag.id, true, tag);
       panel.lock(true); save.disabled = true; cancel.disabled = true; save.textContent = 'Salvando…';
       try {
         await request('createAndAssign', { ticket, tag });
@@ -392,7 +453,7 @@
         errorText.textContent = error.message;
         try { await request('get'); } catch { /* Keep the last confirmed state. */ }
       } finally {
-        await finishOptimistic(ticket, token, tag.id);
+        finish();
         panel.lock(false); save.disabled = false; cancel.disabled = false; save.textContent = 'Criar e atribuir';
       }
     });
@@ -412,7 +473,7 @@
         for (const node of record.addedNodes) queueNode(node);
       } else if (record.attributeName !== 'style' && record.attributeName !== 'hidden') {
         queueNode(record.target);
-        if (target.matches('td') && target.querySelector(SELECT)) pendingCells.add(target);
+        if (target.matches('td') && target.querySelector(TAG_BUTTON)) pendingCells.add(target);
       }
     }
     schedule();
@@ -464,21 +525,7 @@
     refreshAfterLoading() { queueVisibleCells(); },
     bind(target, ticket) {
       if (!state || stopped) return;
-      let select = target.querySelector(SELECT);
-      let contacts = target.querySelector(CONTACT);
-      if (!select) { select = createSelect(); target.append(select); }
-      if (!contacts) { contacts = createContacts(); target.append(contacts); }
-      if (select.dataset.optionsHash !== tagsVersion) options(select);
-      const changed = select.dataset.ticketId !== ticket;
-      select.dataset.ticketId = ticket;
-      select.setAttribute('aria-label', 'Tag do chamado ' + ticket);
-      const id = pendingAssignments.get(ticket)?.id || state.assyst_ticket_tags[ticket] || 'NONE';
-      if (changed || select.dataset.statusId !== id || select.dataset.styleVersion !== tagsVersion) {
-        styleSelect(select, id);
-        select.dataset.styleVersion = tagsVersion;
-      }
-      contacts.dataset.ticketId = ticket;
-      renderContacts(contacts);
+      bindControls(target, ticket);
     },
     closeDialogs(target) {
       const opener = activeDialog?.opener;

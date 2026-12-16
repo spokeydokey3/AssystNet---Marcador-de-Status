@@ -7,11 +7,11 @@ const reportJobs = new Map();
 
 async function readState() {
   const raw = await browser.storage.local.get(AssystData.KEYS);
-  if (raw.assyst_schema_version !== undefined && ![1, 2, 3].includes(raw.assyst_schema_version)) {
+  if (raw.assyst_schema_version !== undefined && ![1, 2, 3, 4].includes(raw.assyst_schema_version)) {
     throw new Error('Formato de dados não suportado. Atualize a extensão; os dados locais foram preservados.');
   }
   const state = AssystData.normalize(raw);
-  const migrating = raw.assyst_schema_version !== 3;
+  const migrating = raw.assyst_schema_version !== 4;
   const metadata = {};
   if (migrating && raw.assyst_has_upgrade_backup !== true) {
     const previous = Object.fromEntries(['assyst_tags', 'assyst_custom_tags', 'assyst_ticket_tags', 'assyst_contacts']
@@ -19,10 +19,11 @@ async function readState() {
     metadata.assyst_has_upgrade_backup = Object.keys(previous).length > 0;
     if (metadata.assyst_has_upgrade_backup) {
       // Save the original definitions and assignments before normalization, once only.
-      metadata.assyst_upgrade_backup = { formatVersion: raw.assyst_contacts !== undefined ? 2 : 1, exportedAt: new Date().toISOString(), ...previous };
+      const formatVersion = raw.assyst_schema_version ?? (raw.assyst_contacts !== undefined ? 2 : 1);
+      metadata.assyst_upgrade_backup = { formatVersion, exportedAt: new Date().toISOString(), ...previous };
     }
   }
-  state.assyst_schema_version = 3;
+  state.assyst_schema_version = 4;
   state.assyst_auto_sync = raw.assyst_auto_sync !== false;
   state.assyst_refresh_settings = AssystData.refreshSettings(raw.assyst_refresh_settings);
   state.assyst_queue_snapshot = AssystData.queueSnapshot(raw.assyst_queue_snapshot);
@@ -205,6 +206,13 @@ async function syncQueue(message) {
   });
 }
 
+// Apply only the changed tag to the latest state, even when two tabs edit one ticket.
+function changeTag(state, ticket, id, add) {
+  const tickets = state.assyst_ticket_tags;
+  const ids = AssystData.tagIds(tickets[ticket]);
+  AssystData.setTagIds(tickets, ticket, add ? [...ids, id] : ids.filter(item => item !== id));
+}
+
 async function handle(message) {
   const state = await readState();
   if (message.action === 'get') return { state };
@@ -220,11 +228,11 @@ async function handle(message) {
     let restored = 0;
     for (const id of saved.removedTickets) {
       if (Object.hasOwn(state.assyst_ticket_tags, id) || Object.hasOwn(state.assyst_contacts, id)) continue;
-      const tag = previous.assyst_ticket_tags[id];
-      if (tag) {
+      const savedTags = previous.assyst_ticket_tags[id];
+      for (const tag of AssystData.tagIds(savedTags)) {
         if (!state.assyst_tags.some(item => item.id === tag)) state.assyst_tags.push(previous.assyst_tags.find(item => item.id === tag));
-        state.assyst_ticket_tags[id] = tag;
       }
+      if (savedTags) state.assyst_ticket_tags[id] = savedTags;
       if (Object.hasOwn(previous.assyst_contacts, id)) state.assyst_contacts[id] = previous.assyst_contacts[id];
       restored++;
     }
@@ -258,14 +266,14 @@ async function handle(message) {
     else state.assyst_tags[index] = tag;
     if (message.action === 'createAndAssign') {
       const ticket = AssystData.identifier(message.ticket, 'Número do chamado');
-      state.assyst_ticket_tags[ticket] = tag.id;
+      changeTag(state, ticket, tag.id, true);
     }
-  } else if (message.action === 'assign') {
+  } else if (message.action === 'assign' || message.action === 'removeTag') {
     const ticket = AssystData.identifier(message.ticket, 'Número do chamado');
-    if (message.id === 'NONE') delete state.assyst_ticket_tags[ticket];
+    if (message.action === 'assign' && message.id === 'NONE') delete state.assyst_ticket_tags[ticket];
     else {
       if (!state.assyst_tags.some(tag => tag.id === message.id)) throw new Error('Esta tag foi removida. Escolha outra tag.');
-      state.assyst_ticket_tags[ticket] = message.id;
+      changeTag(state, ticket, message.id, message.action === 'assign');
     }
   } else if (message.action === 'contact') {
     const ticket = AssystData.identifier(message.ticket, 'Número do chamado');
@@ -277,8 +285,8 @@ async function handle(message) {
     state.assyst_contacts[ticket] = AssystData.changeContact(previous, message.operation, AssystData.today(), message.index);
   } else if (message.action === 'deleteTag') {
     state.assyst_tags = state.assyst_tags.filter(tag => tag.id !== message.id);
-    for (const [ticket, id] of Object.entries(state.assyst_ticket_tags)) {
-      if (id === message.id) delete state.assyst_ticket_tags[ticket];
+    for (const [ticket, value] of Object.entries(state.assyst_ticket_tags)) {
+      if (AssystData.tagIds(value).includes(message.id)) changeTag(state, ticket, message.id, false);
     }
   } else if (message.action === 'import') {
     const imported = AssystData.parseBackup(message.backup);

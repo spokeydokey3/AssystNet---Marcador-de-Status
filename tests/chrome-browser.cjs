@@ -6,12 +6,57 @@ const assert = require('node:assert/strict');
 const { chromium } = require(process.env.ASSYST_PLAYWRIGHT_MODULE || 'playwright');
 const { background, root } = require('./harness.cjs');
 
+async function checkPopup(context) {
+  const tags = Array.from({ length: 8 }, (_, n) => ({ id: 'T' + n, label: 'Tag ' + n, bg: '#09f' }));
+  const bg = background({ assyst_tags: tags }, { chrome: true });
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 380, height: 600 });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('dialog', dialog => { errors.push(dialog.type()); return dialog.dismiss(); });
+  await page.exposeFunction('assystRequest', msg => bg.send(msg.action, msg));
+  await page.addInitScript(() => {
+    window.chrome = {
+      runtime: { id: 'test@assyst', getURL: p => p, sendMessage: msg => window.assystRequest(msg) },
+      storage: { local: {}, onChanged: { addListener() {} } }
+    };
+  });
+  const dir = process.env.ASSYST_CHROME_PACKAGE_DIR || root;
+  await page.route('https://extension.test/**', route => {
+    const file = new URL(route.request().url()).pathname.slice(1);
+    if (!['popup.html', 'popup.css', 'popup.js', 'data.js', 'chrome/compat.js', 'chrome/branding.css'].includes(file)) return route.abort();
+    if (file !== 'popup.html' || dir !== root) return route.fulfill({ path: path.join(dir, file) });
+    const html = fs.readFileSync(path.join(root, file), 'utf8');
+    return route.fulfill({ contentType: 'text/html', body: html.replace('<script src="data.js">', '<script src="chrome/compat.js"></script><script src="data.js">') });
+  });
+  await page.goto('https://extension.test/popup.html');
+  await page.getByRole('button', { name: 'Editar Tag 0' }).click();
+  const save = await page.locator('#btnSaveTag').boundingBox();
+  assert.ok(save && save.y >= 0 && save.y + save.height <= 600, 'Save must be visible without manual scrolling');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'tagName');
+  await page.locator('#tagName').fill('Urgente');
+  await page.locator('#btnSaveTag').click();
+  const remove = page.getByRole('button', { name: 'Excluir Urgente' });
+  await remove.click();
+  await page.locator('#btnCancel').click();
+  assert.equal(bg.read().assyst_tags[0].label, 'Urgente');
+  await remove.click();
+  await page.locator('#btnConfirm').click();
+  await remove.waitFor({ state: 'detached' });
+  assert.equal(bg.read().assyst_tags.length, 7);
+  assert.deepEqual(errors, []);
+  await page.close();
+  console.log('PASS Chromium popup: editor visible at 380 × 600, save, cancel and confirm deletion without native dialogs.');
+}
+
 (async () => {
-  const bg = background({ assyst_tags: [{ id: 'REDMINE', label: 'Tag de teste', bg: '#DC2626' }] });
+  const bg = background({ assyst_tags: [{ id: 'REDMINE', label: 'Tag de teste', bg: '#DC2626' },
+    { id: 'VIP', label: 'Prioridade', bg: '#abc' }] });
   const browser = await chromium.launch({ executablePath: process.env.ASSYST_CHROMIUM_PATH || '/usr/bin/chromium', headless: true,
     args: ['--no-sandbox'] });
   const context = await browser.newContext();
   try {
+    await checkPopup(context);
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -44,8 +89,20 @@ const { background, root } = require('./harness.cjs');
       await page.addScriptTag({ content: fs.readFileSync(path.join(root, name), 'utf8') });
     }
     const detail = page.locator('[data-assyst-ui="detail-controls"]');
-    await detail.locator('select').selectOption('REDMINE');
-    await page.waitForFunction(() => document.querySelector('td.field-eventRef select')?.value === 'REDMINE');
+    await detail.locator('.assyst-tag-select').click();
+    const dialog = page.locator('[data-assyst-ui="dialog"]');
+    await dialog.getByLabel('Tag de teste').check();
+    await dialog.getByLabel('Prioridade').check();
+    await dialog.getByText('Concluir').click();
+    const cell = page.locator('td.field-eventRef .assyst-tag-select').first();
+    await cell.getByText('Prioridade').waitFor();
+    assert.deepEqual([...(await bg.send('get')).state.assyst_ticket_tags['2142782']], ['REDMINE', 'VIP']);
+    await cell.click();
+    await dialog.getByLabel('Tag de teste').uncheck();
+    await page.keyboard.press('Escape');
+    await detail.getByText('Tag de teste').waitFor({ state: 'detached' });
+    assert.equal(await detail.locator('.assyst-tag-select').textContent(), 'Prioridade');
+    assert.equal((await bg.send('get')).state.assyst_ticket_tags['2142782'], 'VIP');
     for (let index = 0; index < 4; index++) {
       await detail.locator('input[type=checkbox]').nth(index).check();
       await page.waitForFunction(count => {

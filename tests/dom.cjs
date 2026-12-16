@@ -65,7 +65,7 @@ async function setup({ route = '#events/2179427?eventType=1&currentIndex=5', ind
   w.browser = { runtime: { id: 'test@assyst', onMessage: { addListener(fn) { listeners.push(fn); } },
     sendMessage: message => bg.send(message.action, message) }, storage: bg.browser.storage };
   for (const name of ['data.js', 'autoRefresh.js', 'queue.js', 'content.js', 'detail.js']) w.eval(fs.readFileSync(`${root}/${name}`, 'utf8'));
-  await until(() => doc.querySelector('td.field-eventRef select'));
+  await until(() => doc.querySelector('td.field-eventRef .assyst-tag-select'));
   return { dom, w, doc, bg, options, listeners, dispatch, confirmations: () => confirmations, observers: () => observers };
 }
 async function close(env) {
@@ -78,12 +78,45 @@ test('home-page and queue breadcrumbs both bind the same saved tag regardless of
   for (const [index, origin] of [[1, 'http://cati.tj.ce.gov.br'], [2, 'https://cati.tjce.jus.br'], [5, 'https://cati.tjce.jus.br']]) {
     const env = await setup({ index, origin });
     try {
-      await until(() => env.doc.querySelector('[data-assyst-ui="detail-controls"] select'));
-      assert.equal(env.doc.querySelector('[data-assyst-ui="detail-controls"] select').value, 'REDMINE');
+      await until(() => env.doc.querySelector('[data-assyst-ui="detail-controls"] .assyst-tag-select'));
+      assert.equal(env.doc.querySelector('[data-assyst-ui="detail-controls"] .assyst-tag-select').textContent, 'Redmine');
       assert.equal(env.doc.querySelectorAll('[data-assyst-ui="detail-controls"]').length, 1);
       assert.equal(env.observers(), 1);
     } finally { await close(env); }
   }
+});
+
+test('tag picker composes rapid changes, rolls back a failed write and rejects recycled grid cells', async () => {
+  const env = await setup();
+  const { doc, bg } = env;
+  try {
+    const cell = doc.querySelector('td.field-eventRef');
+    const button = cell.querySelector('.assyst-tag-select');
+    const detail = () => doc.querySelector('[data-assyst-ui="detail-controls"] .assyst-tag-select');
+    await until(detail);
+    button.click();
+    const dialog = doc.querySelector('[data-assyst-ui="dialog"]').shadowRoot;
+    const first = dialog.querySelector('[value="REDMINE"]');
+    const second = dialog.querySelector('[value="ATENDIMENTO"]');
+    assert.equal(first.checked, true);
+    second.click();
+    first.click();
+    first.click();
+    assert.equal(detail().querySelectorAll('span').length, 2);
+    await bg.send('get');
+    assert.deepEqual(bg.read().assyst_ticket_tags['2179427'], ['ATENDIMENTO', 'REDMINE']);
+    bg.failWrite();
+    first.click();
+    await until(() => dialog.querySelector('.error').textContent && first.checked);
+    assert.equal(second.checked, true);
+    cell.firstChild.data = 'S444';
+    second.click();
+    await until(() => button.dataset.ticketId === 'S444');
+    assert.equal(button.textContent, '+ Tag');
+    await bg.send('get');
+    assert.deepEqual(bg.read().assyst_ticket_tags['2179427'], ['ATENDIMENTO', 'REDMINE']);
+    assert.equal(bg.read().assyst_ticket_tags.S444, undefined);
+  } finally { await close(env); }
 });
 
 test('any contact box toggles optimistically in both views without confirmation', async () => {
