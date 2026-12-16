@@ -51,7 +51,7 @@ async function checkPopup(context) {
 
 (async () => {
   const bg = background({ assyst_tags: [{ id: 'REDMINE', label: 'Tag de teste', bg: '#DC2626' },
-    { id: 'VIP', label: 'Prioridade', bg: '#abc' }] });
+    { id: 'VIP', label: 'Prioridade', bg: '#abc' }, { id: 'RETURN', label: 'Aguardando resposta', bg: '#3f6212' }] });
   const browser = await chromium.launch({ executablePath: process.env.ASSYST_CHROMIUM_PATH || '/usr/bin/chromium', headless: true,
     args: ['--no-sandbox'] });
   const context = await browser.newContext();
@@ -70,7 +70,8 @@ async function checkPopup(context) {
       <nav><span class="breadcrumb no-link-breadcrumb" data-component-tag="breadcrumb-index-1">2142782</span></nav>
       <select id="queue"><option>Chamados atribuídos a mim</option></select>
       <p>Exibição de eventos 1 - 3 de 3</p>
-      <div class="dgrid"><table><thead><tr><th class="field-eventRef">Referência</th><th class="field-status">Status (Texto)</th></tr></thead>
+      <style>table { width: 760px; table-layout: fixed; } td { white-space: nowrap; overflow: hidden; }</style>
+      <div class="dgrid"><table><colgroup><col id="reference" style="width: 235px"><col></colgroup><thead><tr><th class="field-eventRef">Referência</th><th class="field-status">Status (Texto)</th></tr></thead>
       <tbody><tr><td class="field-eventRef">2142782</td><td class="field-status">Aberto</td></tr>
       <tr><td class="field-eventRef">R2478233</td><td class="field-status">Aberto</td></tr>
       <tr><td class="field-eventRef">S111</td><td class="field-status">Resolvido</td></tr></tbody></table></div>
@@ -89,20 +90,36 @@ async function checkPopup(context) {
       await page.addScriptTag({ content: fs.readFileSync(path.join(root, name), 'utf8') });
     }
     const detail = page.locator('[data-assyst-ui="detail-controls"]');
-    await detail.locator('.assyst-tag-select').click();
-    const dialog = page.locator('[data-assyst-ui="dialog"]');
-    await dialog.getByLabel('Tag de teste').check();
-    await dialog.getByLabel('Prioridade').check();
-    await dialog.getByText('Concluir').click();
-    const cell = page.locator('td.field-eventRef .assyst-tag-select').first();
-    await cell.getByText('Prioridade').waitFor();
-    assert.deepEqual([...(await bg.send('get')).state.assyst_ticket_tags['2142782']], ['REDMINE', 'VIP']);
-    await cell.click();
-    await dialog.getByLabel('Tag de teste').uncheck();
-    await page.keyboard.press('Escape');
-    await detail.getByText('Tag de teste').waitFor({ state: 'detached' });
-    assert.equal(await detail.locator('.assyst-tag-select').textContent(), 'Prioridade');
-    assert.equal((await bg.send('get')).state.assyst_ticket_tags['2142782'], 'VIP');
+    const td = page.locator('td.field-eventRef').first();
+    const add = scope => scope.locator('select.assyst-tag-select[data-tag-id="NONE"]');
+    const tag = (scope, id) => scope.locator(`select.assyst-tag-select[data-tag-id="${id}"]`);
+    await add(detail).selectOption('REDMINE');
+    await add(td).selectOption('VIP');
+    await add(td).selectOption('RETURN');
+    await tag(detail, 'RETURN').waitFor();
+    const ids = () => td.locator('select.assyst-tag-select').evaluateAll(nodes => nodes.map(node => node.value));
+    assert.deepEqual(await ids(), ['REDMINE', 'VIP', 'RETURN', 'NONE']);
+    assert.deepEqual([...(await bg.send('get')).state.assyst_ticket_tags['2142782']], ['REDMINE', 'VIP', 'RETURN']);
+    const widths = () => td.locator('select.assyst-tag-select').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().width));
+    const before = await widths();
+    await page.locator('#reference').evaluate(col => { col.style.width = '580px'; });
+    const after = await widths();
+    assert.ok(after[2] > before[2], 'The third native select must have more space after widening the column');
+    assert.ok(await td.evaluate(cell => {
+      const end = cell.getBoundingClientRect().right;
+      const range = document.createRange();
+      for (const select of cell.querySelectorAll('select.assyst-tag-select')) {
+        const bounds = select.getBoundingClientRect();
+        range.selectNodeContents(select.previousElementSibling);
+        if (bounds.right > end || bounds.width - range.getBoundingClientRect().width < 30) return false;
+      }
+      return cell.querySelector('.assyst-contact-controls').getBoundingClientRect().right <= end;
+    }));
+    assert.equal(await page.locator('[data-assyst-ui="dialog"]').count(), 0);
+    await tag(td, 'REDMINE').selectOption('NONE');
+    await tag(detail, 'REDMINE').waitFor({ state: 'detached' });
+    assert.deepEqual(await ids(), ['VIP', 'RETURN', 'NONE']);
+    assert.deepEqual([...(await bg.send('get')).state.assyst_ticket_tags['2142782']], ['VIP', 'RETURN']);
     for (let index = 0; index < 4; index++) {
       await detail.locator('input[type=checkbox]').nth(index).check();
       await page.waitForFunction(count => {

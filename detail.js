@@ -66,7 +66,7 @@
       root.dataset.ticketId = current.ticket;
       root.setAttribute('role', 'group');
       root.setAttribute('aria-label', 'Marcadores do chamado ' + current.ticket);
-      root.style.cssText = 'all: initial !important; display: inline-flex !important; align-items: center !important; vertical-align: middle !important; margin-left: 6px !important;';
+      root.style.cssText = 'all: initial !important; display: inline-flex !important; align-items: center !important; vertical-align: middle !important; max-width: 100% !important; margin-left: 6px !important;';
       breadcrumb = current.node;
       current.node.after(root);
     }

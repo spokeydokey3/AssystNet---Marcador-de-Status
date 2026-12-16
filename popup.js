@@ -11,6 +11,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   let pendingImport = null;
   let busy = false;
   let ticketLimit = 80;
+  const tagRows = new Map();
+  const emptyTags = document.createElement('p');
+  emptyTags.className = 'empty';
 
   function feedback(text, error = false) {
     $('feedback').textContent = text;
@@ -59,10 +62,99 @@ document.addEventListener('DOMContentLoaded', async () => {
     } catch { $('refreshStatus').textContent = 'Não foi possível verificar esta aba. Reabra a extensão a partir do AssystNet.'; }
   }
 
+  function styleBadge(badge, tag) {
+    if (badge.textContent !== tag.label) badge.textContent = tag.label;
+    badge.style.backgroundColor = tag.bg;
+    badge.style.color = tag.color;
+  }
+
   function tagBadge(tag) {
-    const badge = document.createElement('span'); badge.className = 'tag-badge';
-    badge.textContent = tag.label; badge.style.backgroundColor = tag.bg; badge.style.color = tag.color;
+    const badge = document.createElement('span');
+    badge.className = 'tag-badge';
+    if (tag) styleBadge(badge, tag);
     return badge;
+  }
+
+  function createTagRow(id) {
+    const item = document.createElement('div');
+    item.className = 'tag-item';
+    const badge = tagBadge();
+    const count = document.createElement('span');
+    count.className = 'tag-usage';
+    count.title = 'Chamados marcados';
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'btn-icon';
+    edit.textContent = 'Editar';
+    edit.addEventListener('click', () => {
+      const tag = state.assyst_tags.find(item => item.id === id);
+      if (!tag) return;
+      $('tagId').value = id;
+      $('tagName').value = tag.label;
+      $('formTitle').textContent = 'Editar tag';
+      $('btnSaveTag').textContent = 'Salvar alterações';
+      $('tagEditor').open = true;
+      $('btnCancelEdit').hidden = false;
+      setColor(tag.bg);
+      $('tagName').focus({ preventScroll: true });
+      $('tagName').select();
+      $('tagEditor').scrollIntoView({ block: 'center' });
+    });
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'btn-icon danger';
+    remove.textContent = 'Excluir';
+    remove.addEventListener('click', () => run(async () => {
+      const tag = state.assyst_tags.find(item => item.id === id);
+      if (!tag || !await confirmAction(`Excluir “${tag.label}”?`,
+        `A tag será excluída e removida de ${count.textContent} chamado(s). As outras tags e os contatos serão preservados. Salve um backup se quiser recuperar depois.`, 'Excluir tag')) return;
+      await request('deleteTag', { id });
+      if ($('tagId').value === id) resetForm();
+      feedback('Tag excluída e marcações removidas.');
+    }));
+    item.append(badge, count, edit, remove);
+    return { item, badge, count, edit, remove };
+  }
+
+  function renderTagList() {
+    if (!state) return;
+    const list = $('tagList');
+    const usage = new Map();
+    for (const value of Object.values(state.assyst_ticket_tags)) {
+      for (const id of AssystData.tagIds(value)) usage.set(id, (usage.get(id) || 0) + 1);
+    }
+    const search = $('tagSearch').value.toLocaleLowerCase('pt-BR').trim();
+    const tags = state.assyst_tags.filter(tag => tag.label.toLocaleLowerCase('pt-BR').includes(search));
+    const shown = new Set(tags.map(tag => tag.id));
+    for (const [id, row] of tagRows) {
+      if (shown.has(id)) continue;
+      row.item.remove();
+      tagRows.delete(id);
+    }
+    if (!tags.length) {
+      emptyTags.textContent = search ? 'Nenhuma tag encontrada.' : 'Crie sua primeira tag abaixo.';
+      if (emptyTags.parentNode !== list) list.append(emptyTags);
+      return;
+    }
+    emptyTags.remove();
+    // Keep the same buttons in place during storage updates to preserve focus and clicks.
+    let next = list.firstElementChild;
+    for (const tag of tags) {
+      let row = tagRows.get(tag.id);
+      if (!row) {
+        row = createTagRow(tag.id);
+        tagRows.set(tag.id, row);
+      }
+      styleBadge(row.badge, tag);
+      const count = String(usage.get(tag.id) || 0);
+      if (row.count.textContent !== count) row.count.textContent = count;
+      row.edit.setAttribute('aria-label', `Editar ${tag.label}`);
+      row.remove.setAttribute('aria-label', `Excluir ${tag.label}`);
+      row.edit.disabled = busy;
+      row.remove.disabled = busy;
+      if (row.item !== next) list.insertBefore(row.item, next);
+      next = row.item.nextElementSibling;
+    }
   }
 
   function renderTags() {
@@ -85,45 +177,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     $('btnCleanupBackup').hidden = !state.assyst_has_cleanup_backup;
     $('btnUpgradeBackup').hidden = !state.assyst_has_upgrade_backup;
     renderTickets();
-    const usage = new Map();
-    for (const value of Object.values(state.assyst_ticket_tags)) {
-      for (const id of AssystData.tagIds(value)) usage.set(id, (usage.get(id) || 0) + 1);
-    }
-    const search = $('tagSearch').value.toLocaleLowerCase('pt-BR').trim();
-    const tags = state.assyst_tags.filter(tag => tag.label.toLocaleLowerCase('pt-BR').includes(search));
-    $('tagList').replaceChildren();
-    for (const tag of tags) {
-      const item = document.createElement('div'); item.className = 'tag-item';
-      const count = document.createElement('span'); count.className = 'tag-usage';
-      count.textContent = String(usage.get(tag.id) || 0); count.title = 'Chamados marcados';
-      const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'btn-icon'; edit.textContent = 'Editar';
-      edit.setAttribute('aria-label', `Editar ${tag.label}`);
-      edit.addEventListener('click', () => {
-        $('tagId').value = tag.id; $('tagName').value = tag.label;
-        $('formTitle').textContent = 'Editar tag'; $('btnSaveTag').textContent = 'Salvar alterações';
-        $('tagEditor').open = true;
-        $('btnCancelEdit').hidden = false; setColor(tag.bg);
-        $('tagName').focus({ preventScroll: true });
-        $('tagName').select();
-        $('tagEditor').scrollIntoView({ block: 'center' });
-      });
-      const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'btn-icon danger'; remove.textContent = 'Excluir';
-      remove.setAttribute('aria-label', `Excluir ${tag.label}`);
-      remove.addEventListener('click', () => run(async () => {
-        if (!await confirmAction(`Excluir “${tag.label}”?`,
-          `A tag será excluída e removida de ${usage.get(tag.id) || 0} chamado(s). As outras tags e os contatos serão preservados. Salve um backup se quiser recuperar depois.`, 'Excluir tag')) return;
-        await request('deleteTag', { id: tag.id });
-        if ($('tagId').value === tag.id) resetForm();
-        feedback('Tag excluída e marcações removidas.');
-      }));
-      edit.disabled = busy; remove.disabled = busy;
-      item.append(tagBadge(tag), count, edit, remove); $('tagList').append(item);
-    }
-    if (!tags.length) {
-      const empty = document.createElement('p'); empty.className = 'empty';
-      empty.textContent = search ? 'Nenhuma tag encontrada.' : 'Crie sua primeira tag abaixo.';
-      $('tagList').append(empty);
-    }
+    renderTagList();
   }
 
   function renderTickets() {
@@ -210,7 +264,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
   $('hexInput').addEventListener('blur', () => { if ($('hexInput').validity.valid) setColor(selectedColor); });
   $('tagName').addEventListener('input', preview);
-  $('tagSearch').addEventListener('input', renderTags);
+  $('tagSearch').addEventListener('input', renderTagList);
 
   function resetForm() {
     $('tagId').value = ''; $('tagName').value = ''; $('formTitle').textContent = 'Criar tag';

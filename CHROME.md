@@ -1,4 +1,4 @@
-# AssystNet para Chrome — 3.9.0
+# AssystNet para Chrome — 3.9.1
 
 Esta é uma extensão Manifest V3 para Chrome desktop 116 ou posterior. Usa os mesmos
 dados, tags, quatro tentativas de contato, interface e relatórios da versão Firefox.
@@ -12,7 +12,7 @@ da edição Chrome ficam em `chrome/metadata.json` e o estilo do rodapé em `chr
 
 ## Instalar para testar
 
-1. Baixe e extraia `AssystNet-3.9.0-chrome.zip` em uma pasta permanente.
+1. Baixe e extraia `AssystNet-3.9.1-chrome.zip` em uma pasta permanente.
 2. Abra `chrome://extensions` e ative **Modo do desenvolvedor**.
 3. Clique em **Carregar sem compactação** e selecione a pasta extraída que contém `manifest.json`.
 4. No menu de extensões, fixe o ícone do AssystNet se desejar.
@@ -29,10 +29,9 @@ nesse caso a distribuição precisa ser combinada com a TI.
 
 ## Usar várias tags
 
-Na fila ou ao lado da referência do chamado no caminho de navegação (breadcrumb), clique em
-**+ Tag** ou nas tags aplicadas. Se ainda não houver tags, crie a primeira. Marque ou desmarque
-tags na lista. A extensão salva cada mudança imediatamente. **+ Criar tag** acrescenta outra ao
-chamado. **Concluir** fecha a lista.
+Na fila ou ao lado da referência na página do chamado, clique em **+ Tag** e escolha uma opção
+na lista do navegador. Clique numa etiqueta aplicada para trocar ou **Remover esta tag**. A extensão
+salva cada mudança imediatamente. As etiquetas compartilham a largura da coluna **Referência**.
 
 No painel, **Editar** exibe o formulário com o nome selecionado. Use **Salvar alterações** para
 atualizar o nome e a cor. **Excluir** pede confirmação no próprio painel antes de apagar a tag
@@ -136,7 +135,7 @@ substitui essa cópia. Confira o comportamento no AssystNet real antes de distri
 
 ## Publicar para a equipe
 
-Depois de testar no ambiente real, envie `AssystNet-3.9.0-chrome.zip` como atualização no mesmo cadastro da Chrome Web Store.
+Depois de testar no ambiente real, envie `AssystNet-3.9.1-chrome.zip` como atualização no mesmo cadastro da Chrome Web Store.
 O ZIP já contém o manifesto e os arquivos de execução na raiz. A listagem, imagens, justificativas
 das permissões e declarações de privacidade são preenchidas no painel; esta entrega não publica na loja.
 Após a instalação da loja, as atualizações da mesma extensão mantêm o ID e o armazenamento.
@@ -155,6 +154,6 @@ O acesso está restrito aos dois endereços AssystNet já usados pela equipe.
 python3 build.py --browser chrome
 ```
 
-O resultado é `releases/AssystNet-3.9.0-chrome.zip`. Veja `CONSTRUIR.md` para todos os comandos,
-requisitos e verificações de reprodução. O arquivo `AssystNet-3.9.0-fontes.zip` contém o código
+O resultado é `releases/AssystNet-3.9.1-chrome.zip`. Veja `CONSTRUIR.md` para todos os comandos,
+requisitos e verificações de reprodução. O arquivo `AssystNet-3.9.1-fontes.zip` contém o código
 compartilhado e os adaptadores dos dois navegadores.

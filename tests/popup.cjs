@@ -54,6 +54,20 @@ async function setup(t, chrome) {
 for (const chrome of [false, true]) {
   const platform = chrome ? 'Chrome' : 'Firefox';
 
+  test(platform + ' popup keeps focused tag buttons while usage changes in another view', async t => {
+    const { w, bg, $ } = await setup(t, chrome);
+    const edit = $('#tagList [aria-label="Editar Pendente"]');
+    const remove = $('#tagList [aria-label="Excluir Pendente"]');
+    edit.focus();
+    assert.ok((await bg.send('assign', { ticket: 'S3', id: 'A' })).ok);
+    await until(() => $('#tagList .tag-usage').textContent === '3');
+    assert.equal(w.document.activeElement, edit);
+    assert.equal($('#tagList [aria-label="Editar Pendente"]'), edit);
+    assert.equal($('#tagList [aria-label="Excluir Pendente"]'), remove);
+    edit.click();
+    assert.ok($('#tagEditor').open);
+  });
+
   test(platform + ' popup edits inline and confirms global tag deletion internally', async t => {
     const { w, bg, $, dialog, idle, scrolled } = await setup(t, chrome);
     $('#tagList [aria-label="Editar Pendente"]').click();

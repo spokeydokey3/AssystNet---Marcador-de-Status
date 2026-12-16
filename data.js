@@ -80,6 +80,17 @@ globalThis.AssystData = (() => {
     else tickets[ticket] = ids.length === 1 ? ids[0] : ids;
   }
 
+  function updateTagIds(ids, previous, next) {
+    if (previous === next) return ids;
+    if (previous === null) return ids.includes(next) ? ids : [...ids, next];
+    const index = ids.indexOf(previous);
+    if (index === -1) return ids;
+    const updated = [...ids];
+    if (next === null || ids.includes(next)) updated.splice(index, 1);
+    else updated[index] = next;
+    return updated;
+  }
+
   function normalize(data) {
     if (!record(data)) throw new Error('O backup deve conter um objeto JSON.');
     let tags;
@@ -256,6 +267,6 @@ globalThis.AssystData = (() => {
     return '\uFEFF' + rows.map(row => row.map(quote).join(';')).join('\r\n') + '\r\n';
   }
 
-  return { KEYS, normalize, parseBackup, merge, backup, csv, tag, tagIds, setTagIds, hex, textColor, identifier,
+  return { KEYS, normalize, parseBackup, merge, backup, csv, tag, tagIds, setTagIds, updateTagIds, hex, textColor, identifier,
     today, day, addDays, displayDate, contact, contactInfo, changeContact, refreshSettings, queueSnapshot };
 })();

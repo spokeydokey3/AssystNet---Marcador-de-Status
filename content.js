@@ -2,7 +2,8 @@
   'use strict';
 
   const CELL = 'td.field-eventRef';
-  const TAG_BUTTON = 'button.assyst-tag-select';
+  const CONTROLS = '.assyst-ticket-controls';
+  const TAG_SELECTS = '.assyst-tag-selects';
   const CONTACT = '.assyst-contact-controls';
   const OWNED = '[data-assyst-ui]';
   const pendingCells = new Set();
@@ -39,7 +40,6 @@
     }
     tagsVersion = JSON.stringify(tags);
     tagsById = new Map(tags.map(tag => [tag.id, tag]));
-    activeDialog?.refreshTags?.();
   }
 
   function schedule() {
@@ -61,83 +61,171 @@
     for (const child of element.querySelectorAll(CELL)) pendingCells.add(child);
   }
 
-  function ticketIn(cell) {
-    // Avoid cloning the complete cell and its controls on every mutation.
+  function readReference(cell) {
     const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT, {
       acceptNode(node) {
         return node.parentElement?.closest(`${OWNED}, .axios-offscreen-content`)
           ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
       }
     });
+    const nodes = [];
     let text = '';
-    while (walker.nextNode()) text += walker.currentNode.textContent;
-    return text.trim();
-  }
-
-  function selectedIds(ticket) {
-    const ids = new Set(AssystData.tagIds(state.assyst_ticket_tags[ticket]));
-    for (const [id, change] of pendingAssignments.get(ticket) || []) {
-      if (change.add) ids.add(id);
-      else ids.delete(id);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      text += node.textContent;
+      if (node.textContent.trim()) nodes.push(node);
     }
-    return ids;
+    return { ticket: text.trim(), nodes };
   }
 
-  function renderTagButton(button, ticket) {
-    const tags = [...selectedIds(ticket)].map(id => tagsById.get(id)).filter(Boolean);
-    const signature = JSON.stringify([ticket, tags]);
-    if (button.dataset.rendered === signature) return;
-    button.dataset.rendered = signature;
-    button.dataset.ticketId = ticket;
-    const names = tags.map(tag => tag.label).join(' · ');
-    button.title = names ? names + ' — Alterar tags' : 'Adicionar tags';
-    button.setAttribute('aria-label', 'Tags do chamado ' + ticket + (names ? ': ' + names : ''));
-    button.replaceChildren();
-    // Keep the virtual grid compact, with space for the four contact controls.
-    const detail = !!button.closest('[data-assyst-ui="detail-controls"]');
-    const limit = detail ? 3 : 2;
-    if (!tags.length) button.textContent = '+ Tag';
-    for (const tag of tags.slice(0, limit)) {
-      const badge = element('span', tag.label, button);
-      badge.style.cssText = 'all: initial; font: inherit; min-width: 0; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; border-radius: 8px; padding: 1px 5px;';
-      badge.style.backgroundColor = tag.bg;
-      badge.style.color = tag.color;
+  function referenceWidth(cell, nodes) {
+    const range = document.createRange();
+    if (!range.getBoundingClientRect) return 0;
+    const style = getComputedStyle(cell);
+    const start = cell.getBoundingClientRect().left +
+      (parseFloat(style.borderLeftWidth) || 0) + (parseFloat(style.paddingLeft) || 0);
+    let end = start;
+    // Measure the original reference, including any space or icon before it.
+    // The extension controls and the offscreen AssystNet text do not take part.
+    for (const node of nodes) {
+      range.selectNodeContents(node);
+      const bounds = range.getBoundingClientRect();
+      if (bounds.width) end = Math.max(end, bounds.right);
     }
-    if (tags.length > limit) element('span', '+' + (tags.length - limit), button).style.flexShrink = '0';
-    button.style.setProperty('max-width', detail ? '300px' : '95px', 'important');
+    return Math.ceil(end - start);
   }
 
-  function validTarget(button, ticket) {
-    if (!button.isConnected || button.dataset.ticketId !== ticket) return false;
-    const cell = button.closest(CELL);
-    if (cell) return ticketIn(cell) === ticket;
-    return !!button.closest('[data-assyst-ui="detail-controls"]') && !!globalThis.AssystDetailView?.canEdit(button, ticket);
+  function tagIdsFor(ticket) {
+    let ids = AssystData.tagIds(state.assyst_ticket_tags[ticket]);
+    for (const { previous, next } of pendingAssignments.get(ticket) || []) {
+      ids = AssystData.updateTagIds(ids, previous, next);
+    }
+    return ids.filter(id => tagsById.has(id));
   }
 
-  function createTagButton() {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'assyst-tag-select'; button.dataset.assystUi = 'tags';
-    button.setAttribute('aria-haspopup', 'dialog');
-    button.style.cssText = 'all: initial !important; display: inline-flex !important; align-items: center !important; gap: 2px !important; vertical-align: middle !important; box-sizing: border-box !important; margin-left: 6px !important; padding: 1px 4px !important; border: 1px solid #cbd5e1 !important; border-radius: 10px !important; background: #f1f5f9 !important; color: #334155 !important; font: 700 10px/14px system-ui,sans-serif !important; cursor: pointer !important; white-space: nowrap !important;';
-    button.addEventListener('focus', () => button.style.setProperty('outline', '2px solid #2563eb', 'important'));
-    button.addEventListener('blur', () => button.style.setProperty('outline', 'none', 'important'));
-    for (const event of ['mousedown', 'click', 'dblclick', 'keydown']) button.addEventListener(event, e => e.stopPropagation());
-    button.addEventListener('click', () => {
-      const ticket = button.dataset.ticketId;
-      if (!validTarget(button, ticket)) return;
-      if (!tagsById.size) showCreateDialog(ticket, button);
-      else showTagDialog(ticket, button);
+  function validTarget(select, ticket) {
+    if (!select.isConnected || select.dataset.ticketId !== ticket) return false;
+    const cell = select.closest(CELL);
+    if (cell) return readReference(cell).ticket === ticket;
+    return !!select.closest('[data-assyst-ui="detail-controls"]') && !!globalThis.AssystDetailView?.canEdit(select, ticket);
+  }
+
+  function createTagSlot() {
+    const slot = document.createElement('span');
+    slot.style.cssText = 'all: initial !important; position: relative !important; display: inline-block !important; flex: 0 1 auto !important; min-width: 28px !important; height: 18px !important;';
+    // Size each select from its current label and the native arrow, independent of
+    // the longest option. Older Chrome and Firefox also support this flex sizing.
+    const size = element('span', undefined, slot);
+    size.setAttribute('aria-hidden', 'true');
+    size.style.cssText = 'all: initial !important; display: block !important; visibility: hidden !important; white-space: nowrap !important; padding: 0 27px 0 5px !important; font: 700 10px/18px system-ui, sans-serif !important;';
+    const select = element('select', undefined, slot);
+    select.className = 'assyst-tag-select';
+    select.style.cssText = `
+      all: initial !important;
+      position: absolute !important;
+      inset: 0 !important;
+      display: block !important;
+      box-sizing: border-box !important;
+      width: 100% !important;
+      height: 100% !important;
+      appearance: auto !important;
+      border: 1px solid rgba(0,0,0,.2) !important;
+      border-radius: 10px !important;
+      padding: 0 4px !important;
+      font: 700 10px system-ui, sans-serif !important;
+      cursor: pointer !important;
+      white-space: nowrap !important;
+      text-overflow: ellipsis !important;
+      outline-offset: -2px !important;
+    `;
+    select.addEventListener('focus', () => select.style.setProperty('outline', '2px solid #2563eb', 'important'));
+    select.addEventListener('blur', () => select.style.removeProperty('outline'));
+    for (const type of ['mousedown', 'click', 'dblclick', 'keydown']) {
+      select.addEventListener(type, event => event.stopPropagation());
+    }
+    select.addEventListener('change', event => {
+      event.stopPropagation();
+      const id = select.value;
+      select.value = select.dataset.tagId;
+      const ticket = select.dataset.ticketId;
+      if (!validTarget(select, ticket)) return;
+      if (id === 'CREATE_NEW') showCreateDialog(ticket, select);
+      else changeAssignment(select, ticket, id);
     });
-    return button;
+    return slot;
   }
 
-  function bindControls(target, ticket) {
-    let button = target.querySelector(TAG_BUTTON);
-    let contacts = target.querySelector(CONTACT);
-    if (!button) { button = createTagButton(); target.append(button); }
-    if (!contacts) { contacts = createContacts(); target.append(contacts); }
-    renderTagButton(button, ticket);
+  function renderTagSelects(group, ticket) {
+    const ids = tagIdsFor(ticket);
+    const signature = JSON.stringify([ticket, ids, tagsVersion]);
+    if (group.dataset.rendered === signature) return;
+    if (group.dataset.ticketId !== ticket) group.replaceChildren();
+    group.dataset.rendered = signature;
+    group.dataset.ticketId = ticket;
+
+    const selected = new Set(ids);
+    const slots = new Map([...group.children].map(slot => [slot.dataset.tagId, slot]));
+    for (const [id, slot] of slots) {
+      if (id !== 'NONE' && !selected.has(id)) slot.remove();
+    }
+    let next = group.firstElementChild;
+    for (const id of [...ids, 'NONE']) {
+      const tag = tagsById.get(id);
+      const slot = slots.get(id) || createTagSlot();
+      slot.dataset.tagId = id;
+      slot.firstElementChild.textContent = tag?.label || '+ Tag';
+      const select = slot.lastElementChild;
+      select.dataset.ticketId = ticket;
+      select.dataset.tagId = id;
+      select.title = tag?.label || 'Adicionar tag';
+      select.setAttribute('aria-label', tag ? `Tag ${tag.label} do chamado ${ticket}` : `Adicionar tag ao chamado ${ticket}`);
+      select.style.setProperty('background-color', tag?.bg || '#E5E7EB', 'important');
+      select.style.setProperty('color', tag?.color || '#374151', 'important');
+
+      const options = document.createDocumentFragment();
+      function addOption(value, label, disabled = false) {
+        const option = element('option', label, options);
+        option.value = value;
+        option.disabled = disabled;
+        option.style.backgroundColor = '#FFFFFF';
+        option.style.color = '#111827';
+      }
+      addOption('NONE', tag ? 'Remover esta tag' : '+ Tag');
+      for (const item of tagsById.values()) addOption(item.id, item.label, item.id !== id && selected.has(item.id));
+      addOption('CREATE_NEW', '+ Criar tag…');
+      select.replaceChildren(options);
+      select.value = id;
+      if (slot !== next) group.insertBefore(slot, next);
+      next = slot.nextElementSibling;
+    }
+  }
+
+  function createTicketControls() {
+    const host = document.createElement('span');
+    host.className = 'assyst-ticket-controls';
+    host.dataset.assystUi = 'ticket-controls';
+    host.style.cssText = 'all: initial !important; display: inline-flex !important; align-items: center !important; vertical-align: middle !important; box-sizing: border-box !important; min-width: 0 !important; max-width: 100% !important; padding-left: 5px !important;';
+    const tags = element('span', undefined, host);
+    tags.className = 'assyst-tag-selects';
+    tags.style.cssText = 'all: initial !important; display: inline-flex !important; align-items: center !important; gap: 2px !important; min-width: 0 !important; overflow: auto hidden !important; scrollbar-width: thin !important;';
+    const contacts = createContacts();
+    contacts.style.setProperty('flex', 'none', 'important');
+    host.append(contacts);
+    return host;
+  }
+
+  function bindControls(target, ticket, prefix) {
+    let controls = target.querySelector(CONTROLS);
+    if (!controls) {
+      controls = createTicketControls();
+      target.append(controls);
+    }
+    if (prefix !== undefined && controls.dataset.referenceWidth !== String(prefix)) {
+      controls.dataset.referenceWidth = String(prefix);
+      controls.style.setProperty('max-width', `max(0px, calc(100% - ${prefix}px))`, 'important');
+    }
+    renderTagSelects(controls.firstElementChild, ticket);
+    const contacts = controls.lastElementChild;
     contacts.dataset.ticketId = ticket;
     renderContacts(contacts);
   }
@@ -145,12 +233,19 @@
   function flush() {
     frame = 0;
     if (stopped || !state) return;
-    const cells = [...pendingCells]; pendingCells.clear();
+    const cells = [...pendingCells];
+    pendingCells.clear();
+    // Read native cell geometry before writing controls to the grid.
+    const rows = [];
     for (const cell of cells) {
       if (!cell.isConnected) continue;
-      const ticket = cell.matches(CELL) && ticketIn(cell);
-      if (ticket) bindControls(cell, ticket);
-      else { cell.querySelector(TAG_BUTTON)?.remove(); cell.querySelector(CONTACT)?.remove(); }
+      const reference = cell.matches(CELL) ? readReference(cell) : null;
+      if (reference?.ticket) rows.push([cell, reference.ticket, referenceWidth(cell, reference.nodes)]);
+      else rows.push([cell, null]);
+    }
+    for (const [cell, ticket, prefix] of rows) {
+      if (ticket) bindControls(cell, ticket, prefix);
+      else cell.querySelector(CONTROLS)?.remove();
     }
   }
 
@@ -264,80 +359,47 @@
     const close = element('button', 'Fechar', panel.box); close.type = 'button'; close.addEventListener('click', panel.close); close.focus();
   }
 
-  // Track pending changes separately so rapid clicks on different tags compose.
-  function optimistic(ticket, id, add, tag) {
-    const changes = pendingAssignments.get(ticket) || new Map();
-    const change = { add };
-    changes.set(id, change);
-    pendingAssignments.set(ticket, changes);
-    if (tag) { temporaryTags.set(tag.id, tag); rebuildTags(); }
-    for (const button of document.querySelectorAll(TAG_BUTTON)) {
-      if (button.dataset.ticketId === ticket) renderTagButton(button, ticket);
+  function changeAssignment(select, ticket, id) {
+    const previous = select.dataset.tagId === 'NONE' ? null : select.dataset.tagId;
+    const next = id === 'NONE' ? null : id;
+    if (previous === next) return;
+    const action = previous === null ? 'assign' : next === null ? 'removeTag' : 'replaceTag';
+    const group = select.closest(TAG_SELECTS);
+    const focused = document.activeElement === select;
+    const finish = optimistic(ticket, previous, next);
+    // Keep the keyboard in the row after replacing or removing its focused select.
+    if (focused && !select.isConnected) {
+      const replacement = [...group.querySelectorAll('select')]
+        .find(node => node.dataset.tagId === (next || 'NONE'));
+      replacement?.focus({ preventScroll: true });
     }
-    return () => {
-      if (changes.get(id) === change) changes.delete(id);
-      if (!changes.size) pendingAssignments.delete(ticket);
-      if (tag) { temporaryTags.delete(tag.id); rebuildTags(); }
-      activeDialog?.refreshTags?.();
-      queueVisibleCells();
-    };
+    request(action, { ticket, previous, id: next || previous }).catch(async error => {
+      try { await request('get'); } catch { /* Keep the last confirmed state. */ }
+      showError(error.message);
+    }).finally(finish);
   }
 
-  function showTagDialog(ticket, opener) {
-    const panel = dialog('Tags · ' + ticket, opener);
-    if (!panel) return;
-    element('p', 'Marque quantas tags quiser. Cada alteração é salva automaticamente.', panel.box);
-    const list = element('div', undefined, panel.box);
-    list.className = 'tag-list';
-    const error = element('p', '', panel.box);
-    error.className = 'error'; error.setAttribute('role', 'alert');
-    const actions = element('div', undefined, panel.box); actions.className = 'actions';
-    const create = element('button', '+ Criar tag', actions);
-    create.addEventListener('click', () => {
-      panel.close();
-      if (validTarget(opener, ticket)) showCreateDialog(ticket, opener);
-    });
-    const done = element('button', 'Concluir', actions);
-    done.className = 'primary'; done.addEventListener('click', panel.close);
-
-    let version;
-    function refreshTags() {
-      if (version !== tagsVersion) {
-        version = tagsVersion;
-        list.replaceChildren();
-        for (const tag of tagsById.values()) {
-          const row = element('label', undefined, list);
-          const input = element('input', undefined, row);
-          input.type = 'checkbox'; input.value = tag.id;
-          const badge = element('span', tag.label, row);
-          badge.className = 'preview'; badge.style.backgroundColor = tag.bg; badge.style.color = tag.color;
-        }
-      }
-      const selected = selectedIds(ticket);
-      for (const box of list.querySelectorAll('input')) box.checked = selected.has(box.value);
+  function optimistic(ticket, previous, next, tag) {
+    const changes = pendingAssignments.get(ticket) || new Set();
+    const change = { previous, next };
+    changes.add(change);
+    pendingAssignments.set(ticket, changes);
+    if (tag) {
+      temporaryTags.set(tag.id, tag);
+      rebuildTags();
     }
-    activeDialog.refreshTags = refreshTags;
-    refreshTags();
-    list.addEventListener('change', async event => {
-      const box = event.target;
-      if (!validTarget(opener, ticket)) {
-        panel.close();
-        showError('O chamado mudou. Abra as tags no chamado atual.');
-        return;
+    for (const group of document.querySelectorAll(TAG_SELECTS)) {
+      if (group.dataset.ticketId === ticket) renderTagSelects(group, ticket);
+    }
+    return () => {
+      changes.delete(change);
+      if (!changes.size) pendingAssignments.delete(ticket);
+      if (tag) {
+        temporaryTags.delete(tag.id);
+        rebuildTags();
       }
-      const add = box.checked;
-      const id = box.value;
-      error.textContent = '';
-      const finish = optimistic(ticket, id, add);
-      try {
-        await request(add ? 'assign' : 'removeTag', { ticket, id });
-      } catch (failure) {
-        try { await request('get'); } catch { /* Keep the last confirmed state. */ }
-        if (error.isConnected) error.textContent = failure.message;
-        else showError(failure.message);
-      } finally { finish(); }
-    });
-    (list.querySelector('input:checked') || list.querySelector('input') || create).focus();
+      queueVisibleCells();
+    };
   }
 
   function element(tag, text, parent) {
@@ -361,11 +423,6 @@
       label { display: block; font-size: 12px; font-weight: 600; margin: 12px 0 5px; }
       input[type=text] { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; }
       input[type=color] { width: 50px; height: 38px; padding: 2px; border: 1px solid #cbd5e1; border-radius: 8px; background: white; cursor: pointer; }
-      .tag-list { max-height: 45vh; overflow-y: auto; }
-      .tag-list label { display: flex; align-items: center; gap: 9px; margin: 0; padding: 6px; border-radius: 8px; cursor: pointer; }
-      .tag-list label:hover, .tag-list label:focus-within { background: #eff6ff; }
-      .tag-list input { margin: 0; width: 16px; height: 16px; accent-color: #2563eb; cursor: pointer; }
-      .tag-list .preview { max-width: calc(100% - 25px); font-size: 12px; }
       .colors,.actions { display: flex; gap: 8px; align-items: center; margin-top: 12px; } .colors input[type=text] { width: 100px; font: 13px monospace; }
       .preview { font-size: 11px; font-weight: 700; padding: 5px 9px; border-radius: 20px; overflow-wrap: anywhere; max-width: 130px; }
       button { padding: 10px 14px; font: 600 13px system-ui,sans-serif; border: 1px solid #cbd5e1; border-radius: 8px; background: #f8fafc; color: #17233c; cursor: pointer; }
@@ -444,7 +501,7 @@
         tag = AssystData.tag({ id, label: name.value.trim(), bg: AssystData.hex(hex.value) });
       }
       catch (error) { errorText.textContent = error.message; return; }
-      const finish = optimistic(ticket, tag.id, true, tag);
+      const finish = optimistic(ticket, null, tag.id, tag);
       panel.lock(true); save.disabled = true; cancel.disabled = true; save.textContent = 'Salvando…';
       try {
         await request('createAndAssign', { ticket, tag });
@@ -473,7 +530,7 @@
         for (const node of record.addedNodes) queueNode(node);
       } else if (record.attributeName !== 'style' && record.attributeName !== 'hidden') {
         queueNode(record.target);
-        if (target.matches('td') && target.querySelector(TAG_BUTTON)) pendingCells.add(target);
+        if (target.matches('td') && target.querySelector(CONTROLS)) pendingCells.add(target);
       }
     }
     schedule();

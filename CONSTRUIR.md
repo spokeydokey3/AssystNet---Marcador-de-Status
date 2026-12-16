@@ -1,4 +1,4 @@
-# Reprodução dos pacotes 3.9.0 para Firefox e Chrome
+# Reprodução dos pacotes 3.9.1 para Firefox e Chrome
 
 As fontes legíveis são mantidas diretamente. O pacote Firefox contém dez arquivos na raiz:
 manifest.json, data.js, background.js, queue.js, content.js, popup.html, popup.css, popup.js, detail.js e autoRefresh.js.
@@ -16,7 +16,7 @@ concatenação, minificação, bibliotecas externas ou acesso à rede durante a 
 
 ## Passos completos para reproduzir o Firefox
 
-1. Extraia `AssystNet-3.9.0-fontes.zip`, que contém as duas edições.
+1. Extraia `AssystNet-3.9.1-fontes.zip`, que contém as duas edições.
 2. Abra um terminal na pasta que contém `manifest.json` e `build.py`.
 3. Execute:
 
@@ -32,11 +32,11 @@ py -3.12 --version
 py -3.12 build.py --browser firefox
 ```
 
-4. O resultado é `releases/AssystNet-3.9.0-submissao.zip`.
+4. O resultado é `releases/AssystNet-3.9.1-submissao.zip`.
 5. O SHA-256 é impresso pelo script e registrado em `REPRODUCAO.txt`. Para comparar com o ZIP enviado:
 
 ```sh
-python3 build.py --browser firefox --verify /caminho/AssystNet-3.9.0-submissao.zip
+python3 build.py --browser firefox --verify /caminho/AssystNet-3.9.1-submissao.zip
 ```
 
 No Windows, use `py -3.12` no lugar de `python3` e informe o caminho local entre aspas.
@@ -51,13 +51,13 @@ permissões Chrome ao Firefox. Para construir esta atualização Chrome, execute
 python3 build.py --browser chrome
 ```
 
-O resultado é `releases/AssystNet-3.9.0-chrome.zip`. Para reproduzir e comparar os bytes:
+O resultado é `releases/AssystNet-3.9.1-chrome.zip`. Para reproduzir e comparar os bytes:
 
 ```sh
-python3 build.py --browser chrome --verify /caminho/AssystNet-3.9.0-chrome.zip
+python3 build.py --browser chrome --verify /caminho/AssystNet-3.9.1-chrome.zip
 ```
 
-Esta entrega inclui `AssystNet-3.9.0-fontes.zip`, com os fontes compartilhados. Ele pode
+Esta entrega inclui `AssystNet-3.9.1-fontes.zip`, com os fontes compartilhados. Ele pode
 ser reproduzido por `python3 build.py --browser chrome --sources`. O argumento --browser
 escolhe a versão para o nome do ZIP de fontes. chrome/metadata.json define versão/autor do
 Chrome independentemente do manifest.json Firefox. No Chrome, o build adiciona o autor ao
@@ -92,9 +92,9 @@ para os resultados e limites. Para lint, extraia o ZIP Firefox em uma pasta e ex
 
 ## Arquivos para distribuição
 
-- `AssystNet-3.9.0-fontes.zip` contém o código-fonte compartilhado pelas duas edições.
-- `AssystNet-3.9.0-submissao.zip` é o pacote Firefox para teste e envio à Mozilla.
-- `AssystNet-3.9.0-chrome.zip` é o pacote Chrome para teste e atualização no cadastro existente da Chrome Web Store.
+- `AssystNet-3.9.1-fontes.zip` contém o código-fonte compartilhado pelas duas edições.
+- `AssystNet-3.9.1-submissao.zip` é o pacote Firefox para teste e envio à Mozilla.
+- `AssystNet-3.9.1-chrome.zip` é o pacote Chrome para teste e atualização no cadastro existente da Chrome Web Store.
 
 O ZIP de execução não inclui testes, bibliotecas, ferramentas, dados reais de chamados,
 credenciais ou versões anteriores. O ZIP de fontes inclui o necessário para construir e conferir.

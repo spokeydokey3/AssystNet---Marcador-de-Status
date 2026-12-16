@@ -1,4 +1,4 @@
-# AssystNet · Marcador de Status 3.9.0 para Firefox e Chrome
+# AssystNet · Marcador de Status 3.9.1 para Firefox e Chrome
 
 Extensão Manifest V3, JavaScript/HTML/CSS puros, sem frameworks, bundlers ou dependências
 de execução. Os dados ficam exclusivamente em `browser.storage.local`, no perfil do navegador.
@@ -7,12 +7,12 @@ adaptação por navegador. Veja [CHROME.md](CHROME.md) para atualizar a instala�
 
 ## Várias tags por chamado
 
-1. Na fila ou no caminho de navegação (breadcrumb) da página do chamado, clique em **+ Tag**
-   ou nas tags já aplicadas. Se ainda não houver tags cadastradas, crie a primeira.
-2. Marque ou desmarque quantas tags quiser. Cada mudança é salva imediatamente.
-   Use **+ Criar tag** para criar e aplicar outra sem perder as anteriores.
-3. Clique em **Concluir** para fechar a lista. O botão mostra até duas tags na fila e até três
-   no chamado. O indicador **+N** informa quantas outras estão aplicadas.
+1. Na fila ou no caminho de navegação (breadcrumb) do chamado, use **+ Tag** para escolher
+   outra etiqueta na lista do navegador. A opção **+ Criar tag…** abre o formulário de criação.
+2. Para trocar ou retirar uma etiqueta, clique nela e escolha outra opção ou **Remover esta tag**.
+   A extensão salva cada mudança na hora.
+3. As etiquetas ficam lado a lado e dividem a largura da coluna **Referência**. Ao alargar
+   a coluna, os nomes ganham espaço. Se a coluna for muito estreita, role os seletores na horizontal.
 
 No painel da extensão, **Editar** abre o formulário no próprio painel com o nome selecionado.
 Altere o nome ou a cor e clique em **Salvar alterações**. Em **Suas tags**, **Excluir** pede

@@ -3,6 +3,29 @@ const assert = require('node:assert/strict');
 const { background } = require('./harness.cjs');
 const initial = () => ({ assyst_tags: [{ id: 'A', label: 'A', bg: '#2563EB' }, { id: 'B', label: 'B', bg: '#D97706' }], assyst_ticket_tags: {} });
 
+test('Chrome property order does not make reads rewrite storage or emit change events', async () => {
+  const bg = background({
+    assyst_schema_version: 4,
+    assyst_revision: 22,
+    assyst_tags: [
+      { bg: '#2563EB', color: '#FFFFFF', id: 'A', label: 'A' },
+      { bg: '#000000', color: '#FFFFFF', id: 'B', label: 'B' }
+    ],
+    assyst_ticket_tags: { R2: ['B', 'A'], S1: 'A' },
+    assyst_contacts: { R2: { respondedOn: null, markedOn: [null, '2026-06-01', null, null], checks: [false, true, false, false] } }
+  }, { chrome: true });
+  let changes = 0;
+  bg.browser.storage.onChanged.addListener(() => { changes++; });
+  const before = bg.read();
+  for (let i = 0; i < 3; i++) {
+    const result = await bg.send('get');
+    assert.ok(result.ok, result.error);
+    assert.equal(result.state.assyst_revision, before.assyst_revision);
+  }
+  assert.equal(changes, 0);
+  assert.deepEqual(bg.read(), before);
+});
+
 test('simultaneous assignments from different contexts do not overwrite each other', async () => {
   const bg = background(initial());
   await bg.send('get');
@@ -130,7 +153,7 @@ test('signing identity matches the uploaded 3.0 manifest and the new version use
   const { root } = require('./harness.cjs');
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
   assert.equal(manifest.browser_specific_settings.gecko.id, 'assyst-status-tagger@tjce.local');
-  assert.equal(manifest.version, '3.9.0');
+  assert.equal(manifest.version, '3.9.1');
   assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'chrome/metadata.json'), 'utf8')).version, manifest.version);
   const targets = ['http://cati.tj.ce.gov.br/assystnet/*', 'https://cati.tjce.jus.br/assystnet/*'];
   assert.deepEqual(manifest.host_permissions, targets);

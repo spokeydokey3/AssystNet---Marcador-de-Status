@@ -1,4 +1,32 @@
-# Validação do AssystNet 3.9.0 para Firefox e Chrome
+# Validação do AssystNet 3.9.1
+
+## Painel nativo do Chrome
+
+No Chrome 159, a versão 3.9.0 regravava as etiquetas em toda leitura. O Chrome devolvia
+as propriedades das etiquetas em outra ordem, embora os valores fossem iguais. Com o painel
+aberto e sem editar dados, a revisão subiu de 17 para 206 em 400 ms numa das reproduções.
+Os botões eram recriados entre pressionar e soltar o mouse e o navegador não completava o clique.
+
+Com o ZIP 3.9.1 carregado num perfil de teste, a revisão ficou estável. No painel real,
+com área de 395 × 510 px, o formulário de edição e o botão de salvar ficaram visíveis.
+Os testes editaram o nome, cancelaram uma exclusão e confirmaram outra. Também aplicaram
+mudanças de marcação durante os cliques e conferiram a etiqueta restante.
+
+## Lista nativa e largura da coluna
+
+A lista do navegador abriu por clique no Chrome. O teclado acrescentou uma terceira etiqueta
+e Esc fechou a lista, preservando as marcações. Ao aumentar a coluna, as três etiquetas e os
+contatos ficaram visíveis e os nomes couberam por inteiro, sem recarregar. Retirar uma etiqueta
+pelo detalhe preservou as outras após recarregar a fila.
+
+No Firefox ESR 153.8.0, o ZIP original passou na instalação temporária e nos testes de edição
+e exclusão no painel nativo. Num perfil atualizado da 3.8.4, a fila já marcada manteve a tag
+e o contato. Foram verificadas três tags, a largura da coluna e a remoção de uma etiqueta.
+Os testes de fila foram feitos com cópias restritas a uma página de teste local
+nos dois navegadores. O AssystNet institucional ainda precisa ser validado.
+O `web-ext lint` 10.8.0 verificou o pacote Firefox sem erros, avisos ou notificações.
+
+## Histórico da 3.9.0
 
 A base foi o commit `7622e08` da branch `codex/chrome-credit-3.8.5`, com Chrome 3.8.5 e Firefox 3.8.4.
 

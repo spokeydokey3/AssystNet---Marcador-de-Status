@@ -1,13 +1,13 @@
-# Testar e publicar o Firefox 3.9.0
+# Testar e publicar o Firefox 3.9.1
 
 1. Na extensão instalada, salve e confira um backup JSON antes da atualização.
-2. Para teste temporário, extraia `AssystNet-3.9.0-submissao.zip`, abra
+2. Para teste temporário, extraia `AssystNet-3.9.1-submissao.zip`, abra
    `about:debugging#/runtime/this-firefox`, escolha **Carregar extensão temporária** e selecione
    manifest.json. Instalações temporárias não são uma distribuição permanente.
 3. Recarregue as abas pelo navegador (F5/Ctrl+R) depois de atualizar; o botão nativo do AssystNet
    não carrega os scripts novos. Teste um chamado aberto pela Página
    Inicial, pela fila e por link direto, incluindo referências com R/S.
-4. Na fila, clique em **+ Tag** ou nas tags atuais e marque duas. Confira o salvamento imediato
+4. Na fila, use a lista nativa **+ Tag** para aplicar duas etiquetas ao mesmo chamado. Confira o salvamento imediato
    no caminho de navegação (breadcrumb) da página do chamado. Remova uma e confira a outra e os
    contatos. Marque e desmarque caixas de contato intermediárias sem confirmação nas duas telas.
    No painel, edite nome e cor de uma tag de teste. Cancele uma exclusão e depois confirme
@@ -24,8 +24,8 @@
    novo, confira que não existem tags predefinidas. Teste a transferência JSON nos dois sentidos
    com o Chrome. Com até uma tag por chamado, o backup v3 exige 3.6.0+ no destino. Com várias
    tags em algum chamado, o backup v4 exige 3.9.0+. Backups antigos continuam aceitos.
-8. No cadastro existente da Mozilla, envie `AssystNet-3.9.0-submissao.zip` como nova versão e
-   `AssystNet-3.9.0-fontes.zip` no campo dos fontes. Ambos devem pertencer à versão 3.9.0.
+8. No cadastro existente da Mozilla, envie `AssystNet-3.9.1-submissao.zip` como nova versão e
+   `AssystNet-3.9.1-fontes.zip` no campo dos fontes. Ambos devem pertencer à versão 3.9.1.
 9. Use NOTAS-AMO.txt para as notas ao revisor e CONSTRUIR.md para a reprodução. Selecione desktop;
    o fluxo Android não foi validado. A assinatura e a aprovação são realizadas pela Mozilla.
 
@@ -46,10 +46,9 @@ real de Ajax/Dojo e seus sinais de carregamento precisam ser conferidos pelo ope
 ## Notas de atualização sugeridas
 
 ```text
-Versão 3.9.0
-- Aplique várias tags ao mesmo chamado na fila ou na página individual. Cada mudança é salva na hora.
-- Edite tags e confirme exclusões no painel. Remover uma tag preserva as demais e os contatos.
-- Veja todas as tags de um chamado na mesma célula da planilha CSV.
-- Importe backups antigos. Para transferir várias tags por chamado, use a versão 3.9.0 ou posterior no destino.
+Versão 3.9.1
+- A lista nativa de etiquetas permite acrescentar, trocar ou retirar uma etiqueta por vez.
+- Todas as etiquetas recebem espaço na coluna Referência conforme a largura disponível.
+- O painel reaproveita os botões ao atualizar as contagens. Ler etiquetas no Chrome não grava novamente dados idênticos.
 Depois de instalar, recarregue a aba pelo navegador uma vez (F5/Ctrl+R).
 ```

@@ -5,6 +5,17 @@ let queue = Promise.resolve();
 const downloadURLs = new Map();
 const reportJobs = new Map();
 
+// Chrome storage can reorder object properties. Reads must not write the same data again.
+function sameStoredValue(stored, normalized) {
+  if (stored === normalized) return true;
+  if (!stored || !normalized || typeof stored !== 'object' || typeof normalized !== 'object' ||
+      Array.isArray(stored) !== Array.isArray(normalized)) return false;
+  if (Array.isArray(stored) && stored.length !== normalized.length) return false;
+  const keys = Object.keys(normalized);
+  return Object.keys(stored).length === keys.length &&
+    keys.every(key => Object.hasOwn(stored, key) && sameStoredValue(stored[key], normalized[key]));
+}
+
 async function readState() {
   const raw = await browser.storage.local.get(AssystData.KEYS);
   if (raw.assyst_schema_version !== undefined && ![1, 2, 3, 4].includes(raw.assyst_schema_version)) {
@@ -30,9 +41,9 @@ async function readState() {
   state.assyst_last_queue_sync = raw.assyst_last_queue_sync || null;
   state.assyst_has_cleanup_backup = raw.assyst_has_cleanup_backup === true;
   state.assyst_has_upgrade_backup = raw.assyst_has_upgrade_backup === true || metadata.assyst_has_upgrade_backup === true;
-  if (migrating || JSON.stringify(raw.assyst_tags) !== JSON.stringify(state.assyst_tags) ||
-      JSON.stringify(raw.assyst_ticket_tags) !== JSON.stringify(state.assyst_ticket_tags) ||
-      JSON.stringify(raw.assyst_contacts) !== JSON.stringify(state.assyst_contacts)) {
+  if (migrating || !sameStoredValue(raw.assyst_tags, state.assyst_tags) ||
+      !sameStoredValue(raw.assyst_ticket_tags, state.assyst_ticket_tags) ||
+      !sameStoredValue(raw.assyst_contacts, state.assyst_contacts)) {
     state.assyst_revision += 1;
     await browser.storage.local.set({ ...metadata, ...state });
   }
@@ -210,7 +221,8 @@ async function syncQueue(message) {
 function changeTag(state, ticket, id, add) {
   const tickets = state.assyst_ticket_tags;
   const ids = AssystData.tagIds(tickets[ticket]);
-  AssystData.setTagIds(tickets, ticket, add ? [...ids, id] : ids.filter(item => item !== id));
+  const updated = AssystData.updateTagIds(ids, add ? null : id, add ? id : null);
+  AssystData.setTagIds(tickets, ticket, updated);
 }
 
 async function handle(message) {
@@ -275,6 +287,13 @@ async function handle(message) {
       if (!state.assyst_tags.some(tag => tag.id === message.id)) throw new Error('Esta tag foi removida. Escolha outra tag.');
       changeTag(state, ticket, message.id, message.action === 'assign');
     }
+  } else if (message.action === 'replaceTag') {
+    const ticket = AssystData.identifier(message.ticket, 'Número do chamado');
+    const ids = AssystData.tagIds(state.assyst_ticket_tags[ticket]);
+    if (!ids.includes(message.previous)) throw new Error('A tag foi alterada em outra aba. Confira o chamado e tente novamente.');
+    if (!state.assyst_tags.some(tag => tag.id === message.id)) throw new Error('Esta tag foi removida. Escolha outra tag.');
+    const updated = AssystData.updateTagIds(ids, message.previous, message.id);
+    AssystData.setTagIds(state.assyst_ticket_tags, ticket, updated);
   } else if (message.action === 'contact') {
     const ticket = AssystData.identifier(message.ticket, 'Número do chamado');
     const previous = AssystData.contact(state.assyst_contacts[ticket]);

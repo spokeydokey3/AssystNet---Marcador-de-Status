@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AssystNet - Marcador de Status",
-  "version": "3.9.0",
+  "version": "3.9.1",
   "description": "Várias tags e tentativas de contato por chamado no AssystNet, com backup JSON e relatório CSV.",
   "incognito": "not_allowed",
   "browser_specific_settings": {

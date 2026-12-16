@@ -1,4 +1,4 @@
-AssystNet Status Tagger — Firefox 3.9.0 review notes
+AssystNet Status Tagger — Firefox 3.9.1 review notes
 
 Purpose: local ticket tags and independent operator-maintained contact checkboxes on
 http://cati.tj.ce.gov.br/assystnet/ and https://cati.tjce.jus.br/assystnet/.
@@ -7,14 +7,14 @@ requests or third-party transmission. Data uses browser.storage.local only. Perm
 remain storage/downloads and the two declared hosts. Firefox identity is preserved:
 assyst-status-tagger@tjce.local.
 
-Changes in 3.9.0
+Changes in 3.9.1
 
-- Users can assign several tags per ticket from the queue or the ticket breadcrumb.
-  They can remove one tag without clearing other tags or contact history.
-- The popup opens the editor inline and uses an HTML dialog for deletion. Cancellation
-  leaves the record unchanged. The ticket list searches every tag on a ticket.
-- The CSV keeps a single row per open ticket and lists its tags together in the Tag column.
-- The update keeps the Firefox extension ID, permissions and supported hosts.
+- Native select lists let the operator add, replace and remove tags independently.
+  Each selected tag uses the available width next to the ticket reference.
+- The popup preserves the Edit and Delete controls across storage updates. A storage read
+  compares values independently of object property order, including on Chrome.
+- The CSV keeps one row per open ticket and lists its tags together in the Tag column.
+- The Firefox extension ID, permissions and supported hosts are preserved.
 
 Native refresh is disabled by default, interval 60 seconds (choices 30/60/120/300).
 Background tabs are opt-in. It clicks one uniquely associated native Dijit valueNode input
@@ -53,7 +53,7 @@ Normal JSON transfers tags/contacts, not computer-local queue snapshots or prefe
 Build: ten readable runtime files; no framework, bundler, transpiler, minifier or external
 runtime library. Shared source ZIP includes build.py and CONSTRUIR.md. Python 3.12+:
   python3 build.py --browser firefox
-Output: releases/AssystNet-3.9.0-submissao.zip. Tested with Linux/Python 3.12.14.
+Output: releases/AssystNet-3.9.1-submissao.zip. Tested with Linux/Python 3.12.14.
 No npm or network is required to build. Runtime bytes are copied unchanged with fixed ZIP
 metadata; REPRODUCAO.txt records SHA-256. Chrome adapters are excluded from Firefox ZIP.
 Source-to-submission reproduction is checked byte for byte.
@@ -62,7 +62,7 @@ Validation
 
 The Firefox ZIP passed web-ext 10.8.0 lint and temporary installation on Firefox ESR.
 The native popup was tested in a separate profile. A copy restricted to a local test
-page was used for the 3.8.4 upgrade and interactions with synthetic ticket rows.
+page was used to upgrade from 3.8.4 to 3.9.1 and test interactions with synthetic ticket rows.
 No authenticated institutional session was accessed. Real Ajax/Dojo behavior, filter
 preservation and both deployments need operator validation. No credentials, real
 operational backups or ticket details are included in this submission.

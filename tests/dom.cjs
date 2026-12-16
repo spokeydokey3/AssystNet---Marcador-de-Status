@@ -79,42 +79,51 @@ test('home-page and queue breadcrumbs both bind the same saved tag regardless of
     const env = await setup({ index, origin });
     try {
       await until(() => env.doc.querySelector('[data-assyst-ui="detail-controls"] .assyst-tag-select'));
-      assert.equal(env.doc.querySelector('[data-assyst-ui="detail-controls"] .assyst-tag-select').textContent, 'Redmine');
+      assert.equal(env.doc.querySelector('[data-assyst-ui="detail-controls"] .assyst-tag-select').selectedOptions[0].textContent, 'Redmine');
       assert.equal(env.doc.querySelectorAll('[data-assyst-ui="detail-controls"]').length, 1);
       assert.equal(env.observers(), 1);
     } finally { await close(env); }
   }
 });
 
-test('tag picker composes rapid changes, rolls back a failed write and rejects recycled grid cells', async () => {
+test('native tag lists add, replace and remove one tag at a time and reject recycled cells', async () => {
   const env = await setup();
-  const { doc, bg } = env;
+  const { doc, bg, w } = env;
+  const cell = doc.querySelector('td.field-eventRef');
+  const trigger = (target, value) => {
+    target.value = value;
+    target.dispatchEvent(new w.Event('change', { bubbles: true }));
+  };
+  const select = id => cell.querySelector(`select.assyst-tag-select[data-tag-id="${id}"]`);
+  const all = target => [...target.querySelectorAll('select.assyst-tag-select')].map(node => node.value);
   try {
-    const cell = doc.querySelector('td.field-eventRef');
-    const button = cell.querySelector('.assyst-tag-select');
-    const detail = () => doc.querySelector('[data-assyst-ui="detail-controls"] .assyst-tag-select');
-    await until(detail);
-    button.click();
-    const dialog = doc.querySelector('[data-assyst-ui="dialog"]').shadowRoot;
-    const first = dialog.querySelector('[value="REDMINE"]');
-    const second = dialog.querySelector('[value="ATENDIMENTO"]');
-    assert.equal(first.checked, true);
-    second.click();
-    first.click();
-    first.click();
-    assert.equal(detail().querySelectorAll('span').length, 2);
+    const detail = doc.querySelector('[data-assyst-ui="detail-controls"]');
+    await bg.send('saveTag', { tag: { id: 'REVIEW', label: 'Em análise', bg: '#055' } });
+    await until(() => select('NONE')?.querySelector('option[value="REVIEW"]'));
+    assert.deepEqual(all(cell), ['REDMINE', 'NONE']);
+    trigger(select('NONE'), 'ATENDIMENTO');
+    assert.deepEqual(all(detail), ['REDMINE', 'ATENDIMENTO', 'NONE']);
+    assert.equal(select('NONE').querySelector('option[value="ATENDIMENTO"]').disabled, true);
+    trigger(select('REDMINE'), 'REVIEW');
+    assert.deepEqual(all(cell), ['REVIEW', 'ATENDIMENTO', 'NONE']);
+    assert.equal(doc.querySelector('[data-assyst-ui="dialog"]'), null);
     await bg.send('get');
-    assert.deepEqual(bg.read().assyst_ticket_tags['2179427'], ['ATENDIMENTO', 'REDMINE']);
+    assert.deepEqual(bg.read().assyst_ticket_tags['2179427'], ['REVIEW', 'ATENDIMENTO']);
+
     bg.failWrite();
-    first.click();
-    await until(() => dialog.querySelector('.error').textContent && first.checked);
-    assert.equal(second.checked, true);
-    cell.firstChild.data = 'S444';
-    second.click();
-    await until(() => button.dataset.ticketId === 'S444');
-    assert.equal(button.textContent, '+ Tag');
+    trigger(select('REVIEW'), 'NONE');
+    await until(() => select('REVIEW') && doc.querySelector('[data-assyst-ui="dialog"]'));
+    assert.deepEqual(all(cell), ['REVIEW', 'ATENDIMENTO', 'NONE']);
+    trigger(select('REVIEW'), 'NONE');
     await bg.send('get');
-    assert.deepEqual(bg.read().assyst_ticket_tags['2179427'], ['ATENDIMENTO', 'REDMINE']);
+    assert.equal(bg.read().assyst_ticket_tags['2179427'], 'ATENDIMENTO');
+
+    const stale = select('ATENDIMENTO');
+    cell.firstChild.data = 'S444';
+    trigger(stale, 'NONE');
+    await until(() => select('NONE').dataset.ticketId === 'S444');
+    assert.deepEqual(all(cell), ['NONE']);
+    assert.equal(bg.read().assyst_ticket_tags['2179427'], 'ATENDIMENTO');
     assert.equal(bg.read().assyst_ticket_tags.S444, undefined);
   } finally { await close(env); }
 });

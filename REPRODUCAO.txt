@@ -1,12 +1,12 @@
-Versions: Firefox 3.9.0, Chrome 3.9.0
+Versions: Firefox 3.9.1, Chrome 3.9.1
 Environment: Linux, Python 3.12.14
 
-AssystNet-3.9.0-submissao.zip
-SHA256: 97e76647a09f1fcb2a718d7e852b1164c69a469811bb6476e7d0c50b5b7650ed
+AssystNet-3.9.1-submissao.zip
+SHA256: e74d54ea9cedf5b982aa0c5673f02808592be3e05537326ac42663052dd6debd
 Build: python3 build.py --browser firefox
 
-AssystNet-3.9.0-chrome.zip
-SHA256: a5c71da66d23fe94f259cde691ac2427245fd46287dd7b06c6eb0284fae3d446
+AssystNet-3.9.1-chrome.zip
+SHA256: 90d701c415a5762e7617f52a03d48e749a8f336309f2f60e2749f2ef67b2f01d
 Build: python3 build.py --browser chrome
 
 Both packages use identical shared JavaScript and the same JSON v3/v4 formats.
